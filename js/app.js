@@ -62,9 +62,12 @@
     const [y, m] = t.split('-').map(Number);
     return `${n}/${S.pengaturan.kode_nomor || 'AIPVOGI/Sek'}/${ROMAWI[m - 1]}/${y}`;
   }
-  function isiParagraf(pola, keg) {
+  const POLA_PRODI = /\{prodi\}/;
+  // prodi === undefined → contoh/pratinjau (ditampilkan "[prodi]")
+  function isiParagraf(pola, keg, prodi) {
     const jpl = String(keg.jpl || '').trim();
     return String(pola || '')
+      .replace(/\{prodi\}/g, prodi === undefined ? '[prodi]' : String(prodi).trim())
       .replace(/\{kegiatan\}/g, keg.nama || '')
       .replace(/\{moda\}/g, keg.moda || '')
       .replace(/\{tanggal\}/g, rentang(keg.tgl_mulai, keg.tgl_selesai))
@@ -89,7 +92,14 @@
   }
   // v1.6.2: nomor berbeda untuk setiap orang (nomor peran = nomor awal)
   const perOrang = keg => npMentah(keg).__per_orang === '1';
-  const nomorAwal = (keg, peran) => nomorPeran(keg)[peran] || '';
+  function nomorAwal(keg, peran) {
+    const np = nomorPeran(keg);
+    if (np[peran]) return np[peran];
+    if (!perOrang(keg)) return '';
+    // per orang: peran apa pun (mis. "Terbanyak Ke-2") ikut satu urutan nomor bersama
+    const semua = Object.values(np).map(v => parseInt(v, 10)).filter(Boolean);
+    return semua.length ? pad3(Math.min(...semua)) : '';
+  }
 
   /** Nomor urut yang sudah terpakai pada tahun tertentu (semua kegiatan). */
   function terpakaiTahun(tahun, idKeg, kecualiSertId) {
@@ -327,8 +337,9 @@
 
   function isiTeksBawaan() {
     const k = kegDipilih();
+    $('#l-prodi').hidden = !pakaiProdi(k);
     if (!k) { F.paragraf.value = ''; F.tempat_tanggal.value = ''; F.label_sebagai.value = ''; return; }
-    const dasar = dasarData(k);
+    const dasar = dasarData(k, F.prodi.value.trim());
     F.paragraf.value = dasar.paragraf;
     F.tempat_tanggal.value = dasar.tempat_tanggal;
     F.label_sebagai.value = dasar.label_sebagai || '';
@@ -337,12 +348,15 @@
 
   function cekAset() { $('#aset-warn').hidden = Sertifikat.ada('ttd') && Sertifikat.ada('stempel'); }
 
-  function dasarData(keg) {
+  const polaKeg = keg => keg.paragraf || (penghargaan(keg) ? PARAGRAF_PENGHARGAAN : S.pengaturan.paragraf_default) || '';
+  const pakaiProdi = keg => !!keg && POLA_PRODI.test(polaKeg(keg));
+  function dasarData(keg, prodi) {
     const p = S.pengaturan;
     const ph = penghargaan(keg);
     return {
       jenis: ph ? 'penghargaan' : 'kegiatan',
-      paragraf: isiParagraf(keg.paragraf || (ph ? PARAGRAF_PENGHARGAAN : p.paragraf_default), keg),
+      ...(pakaiProdi(keg) ? { prodi: String(prodi || '').trim() } : {}),
+      paragraf: isiParagraf(polaKeg(keg), keg, pakaiProdi(keg) ? (prodi || '[prodi]') : undefined),
       tempat_tanggal: tempatTanggal(keg),
       label_diberikan: p.label_diberikan, label_sebagai: ph ? LABEL_PENGHARGAAN : p.label_sebagai,
       ttd_jabatan_1: p.ttd_jabatan_1, ttd_jabatan_2: p.ttd_jabatan_2, ttd_nama: p.ttd_nama
@@ -360,6 +374,7 @@
       paragraf: F.paragraf.value,
       tempat_tanggal: F.tempat_tanggal.value,
       label_sebagai: F.label_sebagai.value.trim() || dasarData(k).label_sebagai,
+      ...(pakaiProdi(k) ? { prodi: F.prodi.value.trim() } : {}),
       kode: S.kode || undefined
     };
   }
@@ -373,7 +388,7 @@
         const k = S.kegiatan.find(x => x.id === $('#bk-kegiatan').value) || {};
         const r = S.bulk && S.bulk.rows.find(x => !x.err);
         const peran = r ? r.peran : $('#bk-peran').value;
-        d = { ...dasarData(k), nama: r ? r.nama : 'Nama Penerima', institusi: r ? r.institusi : '', peran, nomor: nomorLengkap(nomorUntuk(k, peran), k) };
+        d = { ...dasarData(k, r ? r.prodi : $('#bk-prodi').value.trim()), nama: r ? r.nama : 'Nama Penerima', institusi: r ? r.institusi : '', peran, nomor: nomorLengkap(nomorUntuk(k, peran), k) };
       } else {
         d = dataSertifikat();
         $('#o-nomor').textContent = d.nomor || '—';
@@ -404,6 +419,7 @@
 
   F.addEventListener('input', e => {
     if (['paragraf', 'tempat_tanggal', 'label_sebagai'].includes(e.target.name)) S.teksManual = true;
+    if (e.target.name === 'prodi' && !S.teksManual) F.paragraf.value = dasarData(kegDipilih() || {}, F.prodi.value.trim()).paragraf;
     if (e.target.name === 'nomor_urut') S.nomorManual = true;
     if (e.target.name === 'peran_lain') { S.nomorManual = false; isiNomorOtomatis(); }
     gambarPratinjau();
@@ -468,6 +484,7 @@
     if (!d.peran) return 'Isi peran penerima.';
     if (!d.nomor) return 'Isi nomor urut sertifikat, atau atur nomor peran di tab Kegiatan.';
     if (!d.nama) return 'Isi nama penerima.';
+    if (pakaiProdi(kegDipilih()) && !d.prodi && /\[prodi\]/.test(d.paragraf)) return 'Isi prodi penerima (paragraf memakai kode {prodi}).';
     return null;
   }
 
@@ -568,6 +585,8 @@
     F.paragraf.value = d.paragraf || ''; F.tempat_tanggal.value = d.tempat_tanggal || '';
     F.label_sebagai.value = d.label_sebagai || '';
     F.institusi.value = d.institusi || '';
+    F.prodi.value = d.prodi || '';
+    $('#l-prodi').hidden = !(d.prodi || pakaiProdi(S.kegiatan.find(k => k.id === s.id_kegiatan)));
     S.teksManual = true;
     S.terakhir = null; $('#ok-card').hidden = true;
     $('#edit-banner').hidden = false; $('#edit-nomor').textContent = `${s.nomor} (${s.nama_penerima})`;
@@ -588,25 +607,31 @@
   const kegBulk = () => S.kegiatan.find(k => k.id === $('#bk-kegiatan').value);
   function isiPeranBulk() {
     const k = kegBulk();
+    tampilProdiBulk();
     const lama = $('#bk-peran').value || 'Peserta';
     $('#bk-peran').innerHTML = opsiPeran(k, lama);
     $('#bk-peran').value = [...$('#bk-peran').options].some(o => o.value === lama) ? lama : $('#bk-peran').options[0].value;
   }
   $('#bk-kegiatan').onchange = () => { isiPeranBulk(); if (S.bulk) periksaBulk(); gambarPratinjau(); };
   $('#bk-peran').onchange = () => { if (S.bulk) periksaBulk(); gambarPratinjau(); };
+  $('#bk-awalan').oninput = () => { if (S.bulk) periksaBulk(); gambarPratinjau(); };
+  $('#bk-prodi').oninput = () => { if (S.bulk) periksaBulk(); gambarPratinjau(); };
+  function tampilProdiBulk() { const on = pakaiProdi(kegBulk()); $('#l-bk-prodi').hidden = !on; $('#h-bk-prodi').hidden = !on; }
 
   $('#bk-template').onclick = async () => {
     try {
       loading(true, 'Menyiapkan template…');
       await muatSkrip('vendor/xlsx.mini.min.js');
       const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.aoa_to_sheet([['No', 'Nama (dengan gelar)', 'Institusi', 'Peran']]);
-      ws['!cols'] = [{ wch: 5 }, { wch: 45 }, { wch: 40 }, { wch: 16 }];
+      const ws = XLSX.utils.aoa_to_sheet([['No', 'Nama (dengan gelar)', 'Institusi', 'Prodi', 'Peran']]);
+      ws['!cols'] = [{ wch: 5 }, { wch: 45 }, { wch: 40 }, { wch: 26 }, { wch: 28 }];
       XLSX.utils.book_append_sheet(wb, ws, 'Daftar Nama');
       const pt = XLSX.utils.aoa_to_sheet([
         ['Petunjuk pengisian'],
         ['1. Isi nama lengkap beserta gelar di kolom "Nama (dengan gelar)", satu orang per baris.'],
+        ['   Kolom "No" menentukan urutan nomor sertifikat bila kegiatan memakai nomor berbeda untuk setiap orang.'],
         ['2. Kolom "Institusi" boleh dikosongkan; jika diisi, tampil di bawah nama penerima.'],
+        ['   Kolom "Prodi" hanya dipakai bila paragraf kegiatan memuat kode {prodi}; selain itu boleh dikosongkan.'],
         ['3. Kolom "Peran" boleh dikosongkan; aplikasi memakai peran bawaan yang dipilih saat unggah.'],
         ['4. Jika diisi, gunakan: Peserta, Narasumber, Moderator, Panitia, Fasilitator, Juri, dll.'],
         ['5. Jangan mengubah baris judul (baris pertama).']
@@ -637,11 +662,14 @@
     const reInst = /institusi|instansi|asal|lembaga/i;
     const kolNama = c => /nama/i.test(String(c)) && !reInst.test(String(c));
     let h = aoa.findIndex(r => r.some(kolNama));
-    let iNama, iPeran = -1, iInst = -1;
+    let iNama, iPeran = -1, iInst = -1, iUrut = -1, iProdi = -1;
     if (h >= 0) {
       iNama = aoa[h].findIndex(kolNama);
-      iPeran = aoa[h].findIndex(c => /peran|jabatan|sebagai/i.test(String(c)));
+      iPeran = aoa[h].findIndex(c => /peran|jabatan|sebagai|kategori|predikat|peringkat|juara/i.test(String(c)));
       iInst = aoa[h].findIndex(c => reInst.test(String(c)));
+      iUrut = aoa[h].findIndex(c => /^\s*urutan\s*$/i.test(String(c)));
+      if (iUrut < 0) iUrut = aoa[h].findIndex(c => /^\s*no\.?\s*$/i.test(String(c)));
+      iProdi = aoa[h].findIndex(c => /^\s*(prodi|program studi)\b/i.test(String(c)));
     } else {
       h = -1;
       const lebar = Math.max(...aoa.map(r => r.length));
@@ -651,9 +679,14 @@
       .map(r => ({
         nama: String(r[iNama] || '').trim().replace(/\s+/g, ' '),
         institusi: iInst >= 0 ? String(r[iInst] || '').trim().replace(/\s+/g, ' ') : '',
-        peranFile: iPeran >= 0 ? kanonPeran(r[iPeran]) : ''
+        peranFile: iPeran >= 0 ? String(r[iPeran] || '').trim().replace(/\s+/g, ' ') : '',
+        urutan: iUrut >= 0 ? parseFloat(r[iUrut]) : NaN,
+        prodiFile: iProdi >= 0 ? String(r[iProdi] || '').trim().replace(/\s+/g, ' ') : ''
       }))
-      .filter(r => r.nama);
+      .filter(r => r.nama)
+      // ada kolom "Urutan": nomor sertifikat dibagikan mengikuti urutan itu
+      .map((r, i) => ({ ...r, baris: i }))
+      .sort((a, b) => (isNaN(a.urutan) ? 1e9 + a.baris : a.urutan) - (isNaN(b.urutan) ? 1e9 + b.baris : b.urutan) || a.baris - b.baris);
   }
 
   function periksaBulk() {
@@ -663,11 +696,14 @@
     const arsip = {};
     (S.sertifikat || []).forEach(s => { arsip[s.id_kegiatan + '|' + s.peran + '|' + normalNama(s.nama_penerima)] = 1; });
     const tiapOrang = perOrang(k), jatah = new Set();
+    const awalan = $('#bk-awalan').value.trim().replace(/\s+/g, ' ');
     S.bulk.rows.forEach(r => {
-      r.peran = r.peranFile || bawaan;
+      r.peran = r.peranFile ? kanonPeran(awalan ? awalan + ' ' + r.peranFile : r.peranFile) : bawaan;
+      r.prodi = r.prodiFile || $('#bk-prodi').value.trim();
       const kunci = (k ? k.id : '') + '|' + r.peran + '|' + normalNama(r.nama);
       r.err = ''; r.info = '';
       if (!nomorAwal(k, r.peran)) r.err = `Peran ${r.peran} belum punya nomor di kegiatan`;
+      else if (pakaiProdi(k) && !r.prodi) r.err = 'Prodi belum diisi (isi "Prodi untuk file ini")';
       else if (lihat[kunci]) r.err = 'Nama ganda di file';
       else if (arsip[kunci]) r.info = 'Sudah ada di arsip, dilewati';
       lihat[kunci] = 1;
@@ -692,9 +728,9 @@
       (ada ? ` · ${ada} sudah ada` : '') + (salah ? ` · <span class="warn-txt">${salah} bermasalah (tidak diproses)</span>` : '') +
       (siap ? `<br><span class="muted">${Object.entries(perPeran).map(([p, n]) => `${esc(p)}: ${n}`).join(' · ')}</span>` : '');
     const tampil = rows.slice(0, 500);
-    $('#bk-tabel').innerHTML = `<thead><tr><th>#</th><th>Nama</th><th>Institusi</th><th>Peran</th><th>Nomor</th><th>Status</th></tr></thead><tbody>` +
-      tampil.map((r, i) => `<tr class="${r.err ? 'baris-err' : r.info ? 'baris-info' : ''}"><td>${i + 1}</td><td>${esc(r.nama)}</td><td>${esc(r.institusi || '—')}</td><td>${esc(r.peran)}</td><td>${esc(r.urut || '—')}</td><td>${esc(r.err || r.info || 'Siap')}</td></tr>`).join('') +
-      (rows.length > 500 ? `<tr><td colspan="6" class="muted">… dan ${rows.length - 500} baris lainnya</td></tr>` : '') + '</tbody>';
+    $('#bk-tabel').innerHTML = `<thead><tr><th>#</th><th>Nama</th><th>Institusi</th>${pakaiProdi(kegBulk()) ? '<th>Prodi</th>' : ''}<th>Peran</th><th>Nomor</th><th>Status</th></tr></thead><tbody>` +
+      tampil.map((r, i) => `<tr class="${r.err ? 'baris-err' : r.info ? 'baris-info' : ''}"><td>${i + 1}</td><td>${esc(r.nama)}</td><td>${esc(r.institusi || '—')}</td>${pakaiProdi(kegBulk()) ? `<td>${esc(r.prodi || '—')}</td>` : ''}<td>${esc(r.peran)}</td><td>${esc(r.urut || '—')}</td><td>${esc(r.err || r.info || 'Siap')}</td></tr>`).join('') +
+      (rows.length > 500 ? `<tr><td colspan="7" class="muted">… dan ${rows.length - 500} baris lainnya</td></tr>` : '') + '</tbody>';
     $('#bk-wrap').hidden = false; $('#bk-aksi').hidden = false;
     $('#bk-proses').textContent = `Simpan ${siap} sertifikat`;
     $('#bk-proses').hidden = !siap;
@@ -717,11 +753,10 @@
     if (!siap.length) return;
     if (!Sertifikat.ada('ttd') || !Sertifikat.ada('stempel')) return toast('Unggah TTD dan stempel dulu di tab Pengaturan.', true);
     if (!confirm(`Simpan ${siap.length} sertifikat untuk kegiatan "${k.nama}"?`)) return;
-    const dasar = dasarData(k);
     const items = siap.map(r => ({
       nomor: r.nomor, nomor_urut: r.urut, id_kegiatan: k.id, nama_kegiatan: k.nama,
       nama_penerima: r.nama, peran: r.peran,
-      data: { ...dasar, nomor: r.nomor, nama: r.nama, institusi: r.institusi || '', peran: r.peran, id_kegiatan: k.id }
+      data: { ...dasarData(k, r.prodi), nomor: r.nomor, nama: r.nama, institusi: r.institusi || '', peran: r.peran, id_kegiatan: k.id }
     }));
     $('#bk-proses').disabled = true; $('#bk-batal').disabled = true;
     const baru = [], dilewati = [];
@@ -955,7 +990,7 @@
     FK.tgl_mulai.required = !ph; FK.tgl_terbit.required = ph;
     $('#l-nama-keg').textContent = ph ? 'Nama penghargaan' : 'Nama kegiatan';
     FK.nama.placeholder = ph ? 'contoh: Penghargaan Pengurus AIPVOGI 2026' : 'contoh: Seminar Nasional Gizi';
-    $('#hint-kode-paragraf').hidden = ph;
+    $('#hint-kode-paragraf').hidden = ph; $('#hint-kode-ph').hidden = !ph;
     if (ph) FK.moda.value = MODA_PENGHARGAAN;
     else if (FK.moda.value === MODA_PENGHARGAAN) FK.moda.value = 'Daring';
     if (gantiIsi) {

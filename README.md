@@ -7,5 +7,7 @@ Data tersimpan di Google Sheet melalui Google Apps Script; tanda tangan dan stem
 - Nomor otomatis: `{urut}/AIPVOGI/Sek/{bulan Romawi}/{tahun}` dari tanggal terbit (tanggal sertifikat ditandatangani)
 - Sertifikat penghargaan: pilih jenis "Penghargaan" di tab Kegiatan; cukup tanggal terbit, tanpa tanggal kegiatan (ditandai `moda = Penghargaan`, tidak perlu mengubah Apps Script)
 - Nomor per peran (satu nomor untuk semua orang) atau **nomor berbeda untuk setiap orang** (nomor peran = nomor awal; disimpan sebagai `__per_orang` di kolom `nomor_peran`)
+- Upload Excel: kolom No, Nama, Institusi/Instansi, Prodi, Peran/Kategori (nomor dibagikan mengikuti kolom Urutan, atau No bila tidak ada Urutan); tersedia "Awalan peran" (mis. Penulis Soal + Terbanyak Ke-1)
+- Kode `{prodi}` di paragraf: satu kegiatan untuk beberapa prodi (prodi diisi per file Excel / kolom Prodi / per orang) → tetap satu link unduh
 - Institusi penerima (opsional) tampil di bawah nama
 - Tiga admin (adminpusat, admin1, admin2), riwayat bersama, mode demo untuk mencoba

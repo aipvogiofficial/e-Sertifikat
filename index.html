@@ -125,6 +125,9 @@
           <label>Institusi <span class="muted">(opsional, tampil di bawah nama)</span>
             <input name="institusi" placeholder="contoh: Poltekkes Kemenkes Makassar">
           </label>
+          <label id="l-prodi" hidden>Prodi <span class="muted">(mengisi kode {prodi} di paragraf)</span>
+            <input name="prodi" placeholder="contoh: Diploma Tiga Gizi">
+          </label>
 
           <label>Peran
             <select name="peran" id="s-peran">
@@ -178,6 +181,14 @@
           <label>Kegiatan<select id="bk-kegiatan"></select></label>
           <label>Peran bawaan<select id="bk-peran"></select></label>
           <p class="hint">Dipakai untuk baris yang kolom Peran-nya kosong. Nomor sertifikat diambil dari pengaturan nomor per peran di kegiatan.</p>
+          <label id="l-bk-prodi" hidden>Prodi untuk file ini <span class="muted">(mengisi kode {prodi} di paragraf)</span>
+            <input id="bk-prodi" placeholder="contoh: Diploma Tiga Gizi">
+          </label>
+          <p class="hint" id="h-bk-prodi" hidden>Dipakai bila file tidak punya kolom "Prodi". Satu kegiatan boleh diunggah beberapa kali dengan prodi berbeda — tetap satu link unduh.</p>
+          <label>Awalan peran <span class="muted">(opsional)</span>
+            <input id="bk-awalan" placeholder="contoh: Penulis Soal">
+          </label>
+          <p class="hint">Ditambahkan di depan isi kolom Peran/Kategori. Contoh: awalan "Penulis Soal" + "Terbanyak Ke-1" → <b>PENULIS SOAL TERBANYAK KE-1</b>.</p>
           <div class="row-btn">
             <button type="button" class="btn" id="bk-template">Unduh template Excel</button>
             <label class="btn primary">Pilih file Excel<input type="file" id="bk-file" accept=".xlsx,.xls,.csv" hidden></label>
@@ -276,7 +287,8 @@
           <label>Pola paragraf
             <textarea name="paragraf" rows="4"></textarea>
           </label>
-          <p class="hint" id="hint-kode-paragraf">Kode yang otomatis diganti: <code>{kegiatan}</code> <code>{moda}</code> <code>{tanggal}</code> <code>{jpl}</code>. Tekan Enter untuk pindah baris secara manual.</p>
+          <p class="hint" id="hint-kode-paragraf">Kode yang otomatis diganti: <code>{kegiatan}</code> <code>{moda}</code> <code>{tanggal}</code> <code>{jpl}</code> <code>{prodi}</code>. Tekan Enter untuk pindah baris secara manual.</p>
+          <p class="hint" id="hint-kode-ph" hidden>Kode yang otomatis diganti: <code>{kegiatan}</code> <code>{prodi}</code>. Pakai <code>{prodi}</code> bila satu kegiatan berisi penerima dari beberapa prodi (prodi diisi per orang / per file Excel).</p>
           <div class="contoh"><span class="muted">Hasil:</span> <span id="o-paragraf"></span></div>
           <div class="aksi">
             <button class="btn primary" type="submit">Simpan kegiatan</button>
