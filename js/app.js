@@ -1,5 +1,5 @@
 /* =========================================================
- * e-Serti AIPVOGI — logika aplikasi admin (v1.3)
+ * e-Serti AIPVOGI — logika aplikasi admin (v1.6)
  * ========================================================= */
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
@@ -15,6 +15,13 @@
   const ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
   const PERAN_STANDAR = ['Peserta', 'Narasumber', 'Moderator', 'Panitia', 'Pemateri', 'Fasilitator', 'Juri', 'Pembicara', 'Reviewer'];
   const PERAN_AWAL = ['Peserta', 'Narasumber', 'Moderator', 'Panitia'];
+  // Sertifikat penghargaan: ditandai dengan moda = 'Penghargaan' (tanpa perubahan Apps Script)
+  const MODA_PENGHARGAAN = 'Penghargaan';
+  const PERAN_PENGHARGAAN = ['Penerima Penghargaan'];
+  const LABEL_PENGHARGAAN = 'Sebagai';
+  const PARAGRAF_PENGHARGAAN = 'Atas dedikasi dan kontribusinya dalam pengembangan Asosiasi Institusi Pendidikan Tinggi Vokasi Gizi Indonesia (AIPVOGI)';
+  const penghargaan = keg => !!keg && keg.moda === MODA_PENGHARGAAN;
+  const daftarPeran = keg => penghargaan(keg) ? PERAN_PENGHARGAAN : PERAN_STANDAR;
 
   const API_TETAP = ((window.ESERTI_CONFIG && window.ESERTI_CONFIG.API_URL) || '').trim();
   const BASIS = new URL('.', location.href).href;
@@ -240,7 +247,7 @@
   const kegiatanUrut = () => [...S.kegiatan].sort((a, b) => (b.tgl_mulai || '').localeCompare(a.tgl_mulai || ''));
 
   function opsiKegiatan() {
-    return kegiatanUrut().map(k => `<option value="${esc(k.id)}">${esc(k.nama)} — ${esc(rentang(k.tgl_mulai, k.tgl_selesai))}</option>`).join('');
+    return kegiatanUrut().map(k => `<option value="${esc(k.id)}">${penghargaan(k) ? '🏅 ' : ''}${esc(k.nama)} — ${esc(penghargaan(k) ? tgl(k.tgl_terbit || k.tgl_mulai) : rentang(k.tgl_mulai, k.tgl_selesai))}</option>`).join('');
   }
   function isiPilihanKegiatan() {
     const lama = F.id_kegiatan.value, lamaB = $('#bk-kegiatan').value;
@@ -256,8 +263,9 @@
   function opsiPeran(keg, dengan) {
     const np = nomorPeran(keg);
     const punya = Object.keys(np).filter(p => np[p]);
-    const lain = PERAN_STANDAR.filter(p => !punya.includes(p));
-    if (dengan && !punya.includes(dengan) && !lain.includes(dengan)) lain.unshift(dengan);
+    const lain = daftarPeran(keg).filter(p => !punya.includes(p));
+    // peran dari kegiatan sebelumnya tidak dibawa lintas jenis (kegiatan ↔ penghargaan)
+    if (dengan && !penghargaan(keg) && !PERAN_PENGHARGAAN.includes(dengan) && !punya.includes(dengan) && !lain.includes(dengan)) lain.unshift(dengan);
     return (punya.length ? `<optgroup label="Sudah punya nomor">${punya.map(p => `<option value="${esc(p)}">${esc(p)} · ${esc(pad3(np[p]))}</option>`).join('')}</optgroup>` : '') +
       `<optgroup label="${punya.length ? 'Peran lain' : 'Peran'}">${lain.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</optgroup>`;
   }
@@ -284,9 +292,11 @@
 
   function isiTeksBawaan() {
     const k = kegDipilih();
-    if (!k) { F.paragraf.value = ''; F.tempat_tanggal.value = ''; return; }
-    F.paragraf.value = isiParagraf(k.paragraf || S.pengaturan.paragraf_default, k);
-    F.tempat_tanggal.value = tempatTanggal(k);
+    if (!k) { F.paragraf.value = ''; F.tempat_tanggal.value = ''; F.label_sebagai.value = ''; return; }
+    const dasar = dasarData(k);
+    F.paragraf.value = dasar.paragraf;
+    F.tempat_tanggal.value = dasar.tempat_tanggal;
+    F.label_sebagai.value = dasar.label_sebagai || '';
     S.teksManual = false;
   }
 
@@ -294,10 +304,12 @@
 
   function dasarData(keg) {
     const p = S.pengaturan;
+    const ph = penghargaan(keg);
     return {
-      paragraf: isiParagraf(keg.paragraf || p.paragraf_default, keg),
+      jenis: ph ? 'penghargaan' : 'kegiatan',
+      paragraf: isiParagraf(keg.paragraf || (ph ? PARAGRAF_PENGHARGAAN : p.paragraf_default), keg),
       tempat_tanggal: tempatTanggal(keg),
-      label_diberikan: p.label_diberikan, label_sebagai: p.label_sebagai,
+      label_diberikan: p.label_diberikan, label_sebagai: ph ? LABEL_PENGHARGAAN : p.label_sebagai,
       ttd_jabatan_1: p.ttd_jabatan_1, ttd_jabatan_2: p.ttd_jabatan_2, ttd_nama: p.ttd_nama
     };
   }
@@ -311,6 +323,7 @@
       peran: peranDipilih(),
       paragraf: F.paragraf.value,
       tempat_tanggal: F.tempat_tanggal.value,
+      label_sebagai: F.label_sebagai.value.trim() || dasarData(k).label_sebagai,
       kode: S.kode || undefined
     };
   }
@@ -352,7 +365,7 @@
   }
 
   F.addEventListener('input', e => {
-    if (e.target.name === 'paragraf' || e.target.name === 'tempat_tanggal') S.teksManual = true;
+    if (['paragraf', 'tempat_tanggal', 'label_sebagai'].includes(e.target.name)) S.teksManual = true;
     if (e.target.name === 'nomor_urut') S.nomorManual = true;
     if (e.target.name === 'peran_lain') { S.nomorManual = false; isiNomorOtomatis(); }
     gambarPratinjau();
@@ -510,6 +523,7 @@
     F.nomor_urut.value = s.nomor_urut || String(s.nomor || '').split('/')[0];
     F.nama.value = s.nama_penerima;
     F.paragraf.value = d.paragraf || ''; F.tempat_tanggal.value = d.tempat_tanggal || '';
+    F.label_sebagai.value = d.label_sebagai || '';
     S.teksManual = true;
     S.terakhir = null; $('#ok-card').hidden = true;
     $('#edit-banner').hidden = false; $('#edit-nomor').textContent = `${s.nomor} (${s.nama_penerima})`;
@@ -869,7 +883,32 @@
   /* ============ TAB KEGIATAN ============ */
   const FK = $('#f-keg-form');
 
-  const kegForm = () => ({ tgl_mulai: FK.tgl_mulai.value, tgl_selesai: FK.tgl_selesai.value, tgl_terbit: FK.tgl_terbit.value });
+  const jenisForm = () => $('#keg-jenis').value;
+  const kegForm = () => jenisForm() === 'penghargaan'
+    ? { tgl_mulai: FK.tgl_terbit.value, tgl_selesai: FK.tgl_terbit.value, tgl_terbit: FK.tgl_terbit.value, moda: MODA_PENGHARGAAN }
+    : { tgl_mulai: FK.tgl_mulai.value, tgl_selesai: FK.tgl_selesai.value, tgl_terbit: FK.tgl_terbit.value };
+
+  // tampilkan/sembunyikan isian sesuai jenis sertifikat
+  function terapkanJenis(jenis, { gantiIsi = false } = {}) {
+    const ph = jenis === 'penghargaan';
+    $('#keg-jenis').value = ph ? 'penghargaan' : 'kegiatan';
+    $('#jenis-info').hidden = !ph;
+    $('#g-tgl-keg').hidden = ph; $('#g-moda').hidden = ph;
+    FK.tgl_mulai.required = !ph; FK.tgl_terbit.required = ph;
+    $('#l-nama-keg').textContent = ph ? 'Nama penghargaan' : 'Nama kegiatan';
+    FK.nama.placeholder = ph ? 'contoh: Penghargaan Pengurus AIPVOGI 2026' : 'contoh: Seminar Nasional Gizi';
+    $('#hint-kode-paragraf').hidden = ph;
+    if (ph) FK.moda.value = MODA_PENGHARGAAN;
+    else if (FK.moda.value === MODA_PENGHARGAAN) FK.moda.value = 'Daring';
+    if (gantiIsi) {
+      const pBawaan = S.pengaturan.paragraf_default || '';
+      if (ph && (!FK.paragraf.value.trim() || FK.paragraf.value === pBawaan)) FK.paragraf.value = PARAGRAF_PENGHARGAAN;
+      if (!ph && (!FK.paragraf.value.trim() || FK.paragraf.value === PARAGRAF_PENGHARGAAN)) FK.paragraf.value = pBawaan;
+      // ganti daftar peran awal bila belum ada nomor yang diisi
+      if (!S.np.some(r => r.urut)) S.np = (ph ? PERAN_PENGHARGAAN : PERAN_AWAL).map(p => ({ peran: p, urut: '' }));
+    }
+  }
+  $('#keg-jenis').onchange = e => { terapkanJenis(e.target.value, { gantiIsi: true }); renderNp(); contohParagraf(); };
 
   function renderNp() {
     const k = kegForm();
@@ -877,12 +916,12 @@
       <div class="np-row">
         <span class="np-peran">${esc(r.peran)}</span>
         <input data-np="${i}" inputmode="numeric" placeholder="contoh: 46" value="${esc(r.urut)}" aria-label="Nomor urut ${esc(r.peran)}">
-        <span class="np-jadi">${esc(nomorLengkap(r.urut, k) || (tanggalNomor(k) ? '' : 'isi tanggal kegiatan'))}</span>
+        <span class="np-jadi">${esc(nomorLengkap(r.urut, k) || (tanggalNomor(k) ? '' : (jenisForm() === 'penghargaan' ? 'isi tanggal terbit' : 'isi tanggal kegiatan')))}</span>
         <button type="button" class="np-x" data-npx="${i}" title="Hapus peran" aria-label="Hapus ${esc(r.peran)}">×</button>
       </div>`).join('') || '<p class="hint">Belum ada peran. Tambahkan lewat pilihan di bawah.</p>';
     const ada = S.np.map(r => r.peran);
     $('#np-tambah').innerHTML = '<option value="">＋ Tambah peran…</option>' +
-      PERAN_STANDAR.filter(p => !ada.includes(p)).map(p => `<option>${esc(p)}</option>`).join('') + '<option value="__lain">Lainnya…</option>';
+      daftarPeran(kegForm()).filter(p => !ada.includes(p)).map(p => `<option>${esc(p)}</option>`).join('') + '<option value="__lain">Lainnya…</option>';
     cekNp();
   }
 
@@ -947,7 +986,7 @@
   };
   $('#np-otomatis').onclick = () => {
     const tahun = tanggalNomor(kegForm()).slice(0, 4);
-    if (!tahun) return toast('Isi tanggal kegiatan dulu.', true);
+    if (!tahun) return toast(jenisForm() === 'penghargaan' ? 'Isi tanggal terbit dulu.' : 'Isi tanggal kegiatan dulu.', true);
     let n = Math.max(maksNomorTahun(tahun, FK.id.value), ...S.np.map(r => parseInt(r.urut, 10) || 0));
     S.np.forEach(r => { if (!r.urut) r.urut = pad3(++n); });
     renderNp();
@@ -958,6 +997,7 @@
     FK.kota.value = S.pengaturan.kota_default || '';
     FK.paragraf.value = S.pengaturan.paragraf_default || '';
     S.np = PERAN_AWAL.map(p => ({ peran: p, urut: '' }));
+    terapkanJenis('kegiatan');
     $('#keg-judul').textContent = 'Tambah kegiatan';
     renderNp(); contohParagraf();
   }
@@ -965,6 +1005,11 @@
 
   function dataKegiatanForm() {
     const o = Object.fromEntries(new FormData(FK).entries());
+    if (jenisForm() === 'penghargaan') {
+      // penghargaan tidak punya tanggal pelaksanaan: semua tanggal = tanggal terbit
+      o.tgl_mulai = o.tgl_selesai = o.tgl_terbit;
+      o.moda = MODA_PENGHARGAAN; o.jpl = '';
+    }
     o.tgl_selesai = o.tgl_selesai || o.tgl_mulai;
     o.tgl_terbit = o.tgl_terbit || o.tgl_selesai;
     o.buka_publik = FK.buka_publik.checked ? '1' : '';
@@ -986,6 +1031,7 @@
   FK.onsubmit = async e => {
     e.preventDefault();
     const d = dataKegiatanForm();
+    if (d.moda === MODA_PENGHARGAAN && !d.tgl_terbit) return toast('Isi tanggal terbit sertifikat penghargaan.', true);
     if (d.tgl_selesai < d.tgl_mulai) return toast('Tanggal selesai tidak boleh sebelum tanggal mulai.', true);
     if (!cekNp()) return toast('Ada nomor yang dipakai lebih dari satu peran. Perbaiki dulu.', true);
     if ($('#np-info .warn-txt') && !confirm('Ada nomor yang sudah dipakai kegiatan lain. Tetap simpan?')) return;
@@ -1056,7 +1102,7 @@
       <div class="item" data-id="${esc(k.id)}">
         <div class="item-main">
           <b>${esc(k.nama)}${buka ? '<span class="pill ok">Link peserta dibuka</span>' : ''}</b>
-          <div class="item-sub">${esc(rentang(k.tgl_mulai, k.tgl_selesai))} · ${esc(k.moda)}${k.jpl ? ' · ' + esc(k.jpl) + ' JPL' : ''}${k.kota ? ' · ' + esc(k.kota) : ''}</div>
+          <div class="item-sub">${penghargaan(k) ? '🏅 Penghargaan · terbit ' + esc(tgl(k.tgl_terbit || k.tgl_mulai)) : esc(rentang(k.tgl_mulai, k.tgl_selesai)) + ' · ' + esc(k.moda) + (k.jpl ? ' · ' + esc(k.jpl) + ' JPL' : '')}${k.kota ? ' · ' + esc(k.kota) : ''}</div>
           <div class="item-sub">${daftarNo ? 'Nomor: ' + daftarNo : '<span class="warn-txt">Nomor per peran belum diatur</span>'}</div>
           ${nomorBeda(k).length ? `<div class="item-sub warn-txt">${nomorBeda(k).length} sertifikat memakai nomor lama</div>` : ''}
         </div>
@@ -1082,9 +1128,10 @@
     if (b.dataset.k === 'edit') {
       ['id', 'nama', 'tgl_mulai', 'tgl_selesai', 'moda', 'jpl', 'kota', 'tgl_terbit', 'paragraf'].forEach(n => (FK[n].value = k[n] || ''));
       FK.buka_publik.checked = k.buka_publik === '1';
-      if (!FK.paragraf.value) FK.paragraf.value = S.pengaturan.paragraf_default || '';
+      terapkanJenis(penghargaan(k) ? 'penghargaan' : 'kegiatan');
+      if (!FK.paragraf.value) FK.paragraf.value = penghargaan(k) ? PARAGRAF_PENGHARGAAN : (S.pengaturan.paragraf_default || '');
       const np = nomorPeran(k);
-      S.np = Object.keys(np).length ? Object.keys(np).map(p => ({ peran: p, urut: np[p] })) : PERAN_AWAL.map(p => ({ peran: p, urut: '' }));
+      S.np = Object.keys(np).length ? Object.keys(np).map(p => ({ peran: p, urut: np[p] })) : (penghargaan(k) ? PERAN_PENGHARGAAN : PERAN_AWAL).map(p => ({ peran: p, urut: '' }));
       $('#keg-judul').textContent = 'Edit kegiatan'; renderNp(); contohParagraf(); window.scrollTo(0, 0); FK.nama.focus();
       return;
     }

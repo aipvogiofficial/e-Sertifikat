@@ -55,8 +55,8 @@
         <table class="verif-tabel">
           <tr><th>Nama</th><td>${esc(d.nama)}</td></tr>
           <tr><th>Peran</th><td>${esc(d.peran)}</td></tr>
-          <tr><th>Kegiatan</th><td>${esc(d.kegiatan)}</td></tr>
-          ${d.tgl_mulai ? `<tr><th>Tanggal kegiatan</th><td>${esc(rentang(d.tgl_mulai, d.tgl_selesai))}</td></tr>` : ''}
+          <tr><th>${d.moda === 'Penghargaan' ? 'Penghargaan' : 'Kegiatan'}</th><td>${esc(d.kegiatan)}</td></tr>
+          ${d.tgl_mulai && d.moda !== 'Penghargaan' ? `<tr><th>Tanggal kegiatan</th><td>${esc(rentang(d.tgl_mulai, d.tgl_selesai))}</td></tr>` : ''}
           <tr><th>Nomor sertifikat</th><td>${esc(d.nomor)}</td></tr>
           ${d.tempat_tanggal ? `<tr><th>Diterbitkan</th><td>${esc(d.tempat_tanggal)}</td></tr>` : ''}
           ${d.penandatangan ? `<tr><th>Penandatangan</th><td>${esc(d.penandatangan)}</td></tr>` : ''}
@@ -79,7 +79,9 @@
       const keg = r.kegiatan;
       if (keg) {
         $('#keg-nama').textContent = keg.nama;
-        $('#keg-info').textContent = [rentang(keg.tgl_mulai, keg.tgl_selesai), keg.moda, keg.kota].filter(Boolean).join(' · ');
+        $('#keg-info').textContent = (keg.moda === 'Penghargaan'
+          ? ['Sertifikat Penghargaan', keg.kota]
+          : [rentang(keg.tgl_mulai, keg.tgl_selesai), keg.moda, keg.kota]).filter(Boolean).join(' · ');
         document.title = 'Sertifikat ' + keg.nama;
       }
       if (!r.ok) {

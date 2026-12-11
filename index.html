@@ -136,6 +136,9 @@
 
           <details class="adv">
             <summary>Sesuaikan teks untuk sertifikat ini</summary>
+            <label>Label peran <span class="muted">(teks di atas peran)</span>
+              <input name="label_sebagai">
+            </label>
             <label>Paragraf kegiatan
               <textarea name="paragraf" rows="5"></textarea>
             </label>
@@ -227,16 +230,23 @@
         <form id="f-keg-form" class="card" autocomplete="off">
           <h2 id="keg-judul">Tambah kegiatan</h2>
           <input type="hidden" name="id">
-          <label>Nama kegiatan
+          <label>Jenis sertifikat
+            <select id="keg-jenis">
+              <option value="kegiatan">Kegiatan (peserta, narasumber, panitia, dll.)</option>
+              <option value="penghargaan">Penghargaan (tanpa tanggal kegiatan)</option>
+            </select>
+          </label>
+          <p class="hint" id="jenis-info" hidden>Sertifikat penghargaan cukup memakai <b>tanggal terbit</b>. Tanggal itu juga menentukan bulan Romawi dan tahun pada nomor.</p>
+          <label><span id="l-nama-keg">Nama kegiatan</span>
             <input name="nama" placeholder="contoh: Seminar Nasional Gizi" required>
           </label>
-          <div class="grid2">
+          <div class="grid2" id="g-tgl-keg">
             <label>Tanggal mulai<input type="date" name="tgl_mulai" required></label>
             <label>Tanggal selesai<input type="date" name="tgl_selesai"></label>
           </div>
-          <div class="grid2">
+          <div class="grid2" id="g-moda">
             <label>Pelaksanaan
-              <select name="moda"><option>Daring</option><option>Luring</option><option>Hibrida</option><option>Daring dan Luring</option></select>
+              <select name="moda"><option>Daring</option><option>Luring</option><option>Hibrida</option><option>Daring dan Luring</option><option hidden>Penghargaan</option></select>
             </label>
             <label>Jumlah JPL <span class="muted">(opsional)</span><input name="jpl" inputmode="numeric" placeholder="contoh: 9"></label>
           </div>
@@ -261,7 +271,7 @@
           <label>Pola paragraf
             <textarea name="paragraf" rows="4"></textarea>
           </label>
-          <p class="hint">Kode yang otomatis diganti: <code>{kegiatan}</code> <code>{moda}</code> <code>{tanggal}</code> <code>{jpl}</code>. Tekan Enter untuk pindah baris secara manual.</p>
+          <p class="hint" id="hint-kode-paragraf">Kode yang otomatis diganti: <code>{kegiatan}</code> <code>{moda}</code> <code>{tanggal}</code> <code>{jpl}</code>. Tekan Enter untuk pindah baris secara manual.</p>
           <div class="contoh"><span class="muted">Hasil:</span> <span id="o-paragraf"></span></div>
           <div class="aksi">
             <button class="btn primary" type="submit">Simpan kegiatan</button>

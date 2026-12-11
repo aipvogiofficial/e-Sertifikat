@@ -11,12 +11,16 @@ const Sertifikat = (() => {
   const FONT = 'Arimo, Arial, Helvetica, sans-serif';
   const HITAM = '#1d1d1d';
   const BIRU_PERAN = '#2E3192';
+  const EMAS = '#B8892E';           // warna judul "SERTIFIKAT"
 
   // Tata letak (diukur dari sertifikat contoh AIPVOGI)
   const L = {
     logo:      { cy: 372, d: 368 },
     judul:     { cy: 682, w: 1060 },
     nomor:     { y: 815,  size: 50 },
+    // sertifikat penghargaan: sub-judul di bawah "SERTIFIKAT", nomor bergeser turun
+    subjudul:  { y: 812,  size: 72, spasi: 18 },
+    nomorPh:   { y: 905,  size: 46 },
     diberikan: { y: 990,  size: 50 },
     nama:      { y: 1112, size: 100, min: 52 },
     sebagai:   { y: 1228, size: 50 },
@@ -170,8 +174,23 @@ const Sertifikat = (() => {
   }
 
   /** Bagian per orang: nomor, nama, peran, paragraf, tempat-tanggal, QR. */
+  function subjudul(ctx, isi) {
+    const s = L.subjudul;
+    ctx.save();
+    ctx.font = `700 ${s.size}px ${FONT}`;
+    ctx.fillStyle = EMAS; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const huruf = [...isi];
+    const lebar = huruf.reduce((t, h) => t + ctx.measureText(h).width, 0) + s.spasi * (huruf.length - 1);
+    let x = CX - lebar / 2;
+    huruf.forEach(h => { ctx.fillText(h, x, s.y); x += ctx.measureText(h).width + s.spasi; });
+    ctx.restore();
+  }
+
   function gambarDinamis(ctx, d, pratinjau, tanpaNama) {
-    teks(ctx, `Nomor : ${d.nomor || '…'}`, L.nomor.y, L.nomor.size);
+    if (d.jenis === 'penghargaan') {
+      subjudul(ctx, 'PENGHARGAAN');
+      teks(ctx, `Nomor : ${d.nomor || '…'}`, L.nomorPh.y, L.nomorPh.size);
+    } else teks(ctx, `Nomor : ${d.nomor || '…'}`, L.nomor.y, L.nomor.size);
     teks(ctx, d.label_diberikan || 'Diberikan Kepada :', L.diberikan.y, L.diberikan.size);
     if (!tanpaNama) teks(ctx, d.nama || 'Nama Penerima', L.nama.y, L.nama.size, { bold: true, min: L.nama.min });
     teks(ctx, d.label_sebagai || 'Atas Partisipasinya Sebagai', L.sebagai.y, L.sebagai.size);
@@ -182,7 +201,7 @@ const Sertifikat = (() => {
   }
 
   /**
-   * d = { nomor, nama, peran, paragraf, tempat_tanggal, kode,
+   * d = { jenis ('kegiatan' | 'penghargaan'), nomor, nama, peran, paragraf, tempat_tanggal, kode,
    *       label_diberikan, label_sebagai, ttd_jabatan_1, ttd_jabatan_2, ttd_nama }
    * opsi.latar = gambar latar bertanda tangan (halaman peserta)
    */
