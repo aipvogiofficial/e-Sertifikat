@@ -320,6 +320,7 @@
       ...dasarData(k),
       nomor: nomorLengkap(F.nomor_urut.value, k),
       nama: F.nama.value.trim(),
+      institusi: F.institusi.value.trim(),
       peran: peranDipilih(),
       paragraf: F.paragraf.value,
       tempat_tanggal: F.tempat_tanggal.value,
@@ -337,7 +338,7 @@
         const k = S.kegiatan.find(x => x.id === $('#bk-kegiatan').value) || {};
         const r = S.bulk && S.bulk.rows.find(x => !x.err);
         const peran = r ? r.peran : $('#bk-peran').value;
-        d = { ...dasarData(k), nama: r ? r.nama : 'Nama Penerima', peran, nomor: nomorLengkap(nomorUntuk(k, peran), k) };
+        d = { ...dasarData(k), nama: r ? r.nama : 'Nama Penerima', institusi: r ? r.institusi : '', peran, nomor: nomorLengkap(nomorUntuk(k, peran), k) };
       } else {
         d = dataSertifikat();
         $('#o-nomor').textContent = d.nomor || '—';
@@ -385,14 +386,14 @@
 
   function kosongkanForm() {
     S.editId = null; S.kode = null; S.terakhir = null; S.nomorManual = false;
-    F.nama.value = ''; F.peran_lain.value = '';
+    F.nama.value = ''; F.institusi.value = ''; F.peran_lain.value = '';
     sembunyikanStatus(); isiPilihanPeran(); isiTeksBawaan(); isiNomorOtomatis(); gambarPratinjau();
   }
 
   // berikutnya: kegiatan, peran, dan nomor tetap; nama dikosongkan
   function berikutnya() {
     S.editId = null; S.kode = null; S.terakhir = null;
-    F.nama.value = '';
+    F.nama.value = ''; F.institusi.value = '';
     sembunyikanStatus(); if (!S.teksManual) isiTeksBawaan(); gambarPratinjau();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     F.nama.focus();
@@ -524,6 +525,7 @@
     F.nama.value = s.nama_penerima;
     F.paragraf.value = d.paragraf || ''; F.tempat_tanggal.value = d.tempat_tanggal || '';
     F.label_sebagai.value = d.label_sebagai || '';
+    F.institusi.value = d.institusi || '';
     S.teksManual = true;
     S.terakhir = null; $('#ok-card').hidden = true;
     $('#edit-banner').hidden = false; $('#edit-nomor').textContent = `${s.nomor} (${s.nama_penerima})`;
@@ -556,15 +558,16 @@
       loading(true, 'Menyiapkan template…');
       await muatSkrip('vendor/xlsx.mini.min.js');
       const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.aoa_to_sheet([['No', 'Nama (dengan gelar)', 'Peran']]);
-      ws['!cols'] = [{ wch: 5 }, { wch: 45 }, { wch: 16 }];
+      const ws = XLSX.utils.aoa_to_sheet([['No', 'Nama (dengan gelar)', 'Institusi', 'Peran']]);
+      ws['!cols'] = [{ wch: 5 }, { wch: 45 }, { wch: 40 }, { wch: 16 }];
       XLSX.utils.book_append_sheet(wb, ws, 'Daftar Nama');
       const pt = XLSX.utils.aoa_to_sheet([
         ['Petunjuk pengisian'],
         ['1. Isi nama lengkap beserta gelar di kolom "Nama (dengan gelar)", satu orang per baris.'],
-        ['2. Kolom "Peran" boleh dikosongkan; aplikasi memakai peran bawaan yang dipilih saat unggah.'],
-        ['3. Jika diisi, gunakan: Peserta, Narasumber, Moderator, Panitia, Fasilitator, Juri, dll.'],
-        ['4. Jangan mengubah baris judul (baris pertama).']
+        ['2. Kolom "Institusi" boleh dikosongkan; jika diisi, tampil di bawah nama penerima.'],
+        ['3. Kolom "Peran" boleh dikosongkan; aplikasi memakai peran bawaan yang dipilih saat unggah.'],
+        ['4. Jika diisi, gunakan: Peserta, Narasumber, Moderator, Panitia, Fasilitator, Juri, dll.'],
+        ['5. Jangan mengubah baris judul (baris pertama).']
       ]);
       pt['!cols'] = [{ wch: 95 }];
       XLSX.utils.book_append_sheet(wb, pt, 'Petunjuk');
@@ -589,18 +592,25 @@
   };
 
   function bacaBaris(aoa) {
-    let h = aoa.findIndex(r => r.some(c => /nama/i.test(String(c))));
-    let iNama, iPeran = -1;
+    const reInst = /institusi|instansi|asal|lembaga/i;
+    const kolNama = c => /nama/i.test(String(c)) && !reInst.test(String(c));
+    let h = aoa.findIndex(r => r.some(kolNama));
+    let iNama, iPeran = -1, iInst = -1;
     if (h >= 0) {
-      iNama = aoa[h].findIndex(c => /nama/i.test(String(c)));
+      iNama = aoa[h].findIndex(kolNama);
       iPeran = aoa[h].findIndex(c => /peran|jabatan|sebagai/i.test(String(c)));
+      iInst = aoa[h].findIndex(c => reInst.test(String(c)));
     } else {
       h = -1;
       const lebar = Math.max(...aoa.map(r => r.length));
       iNama = [...Array(lebar).keys()].find(i => aoa.some(r => /[a-z]{3,}/i.test(String(r[i] || '')))) ?? 0;
     }
     return aoa.slice(h + 1)
-      .map(r => ({ nama: String(r[iNama] || '').trim().replace(/\s+/g, ' '), peranFile: iPeran >= 0 ? kanonPeran(r[iPeran]) : '' }))
+      .map(r => ({
+        nama: String(r[iNama] || '').trim().replace(/\s+/g, ' '),
+        institusi: iInst >= 0 ? String(r[iInst] || '').trim().replace(/\s+/g, ' ') : '',
+        peranFile: iPeran >= 0 ? kanonPeran(r[iPeran]) : ''
+      }))
       .filter(r => r.nama);
   }
 
@@ -635,9 +645,9 @@
       (ada ? ` · ${ada} sudah ada` : '') + (salah ? ` · <span class="warn-txt">${salah} bermasalah (tidak diproses)</span>` : '') +
       (siap ? `<br><span class="muted">${Object.entries(perPeran).map(([p, n]) => `${esc(p)}: ${n}`).join(' · ')}</span>` : '');
     const tampil = rows.slice(0, 500);
-    $('#bk-tabel').innerHTML = `<thead><tr><th>#</th><th>Nama</th><th>Peran</th><th>Nomor</th><th>Status</th></tr></thead><tbody>` +
-      tampil.map((r, i) => `<tr class="${r.err ? 'baris-err' : r.info ? 'baris-info' : ''}"><td>${i + 1}</td><td>${esc(r.nama)}</td><td>${esc(r.peran)}</td><td>${esc(r.urut || '—')}</td><td>${esc(r.err || r.info || 'Siap')}</td></tr>`).join('') +
-      (rows.length > 500 ? `<tr><td colspan="5" class="muted">… dan ${rows.length - 500} baris lainnya</td></tr>` : '') + '</tbody>';
+    $('#bk-tabel').innerHTML = `<thead><tr><th>#</th><th>Nama</th><th>Institusi</th><th>Peran</th><th>Nomor</th><th>Status</th></tr></thead><tbody>` +
+      tampil.map((r, i) => `<tr class="${r.err ? 'baris-err' : r.info ? 'baris-info' : ''}"><td>${i + 1}</td><td>${esc(r.nama)}</td><td>${esc(r.institusi || '—')}</td><td>${esc(r.peran)}</td><td>${esc(r.urut || '—')}</td><td>${esc(r.err || r.info || 'Siap')}</td></tr>`).join('') +
+      (rows.length > 500 ? `<tr><td colspan="6" class="muted">… dan ${rows.length - 500} baris lainnya</td></tr>` : '') + '</tbody>';
     $('#bk-wrap').hidden = false; $('#bk-aksi').hidden = false;
     $('#bk-proses').textContent = `Simpan ${siap} sertifikat`;
     $('#bk-proses').hidden = !siap;
@@ -664,7 +674,7 @@
     const items = siap.map(r => ({
       nomor: r.nomor, nomor_urut: r.urut, id_kegiatan: k.id, nama_kegiatan: k.nama,
       nama_penerima: r.nama, peran: r.peran,
-      data: { ...dasar, nomor: r.nomor, nama: r.nama, peran: r.peran, id_kegiatan: k.id }
+      data: { ...dasar, nomor: r.nomor, nama: r.nama, institusi: r.institusi || '', peran: r.peran, id_kegiatan: k.id }
     }));
     $('#bk-proses').disabled = true; $('#bk-batal').disabled = true;
     const baru = [], dilewati = [];

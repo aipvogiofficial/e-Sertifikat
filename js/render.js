@@ -21,6 +21,9 @@ const Sertifikat = (() => {
     // sertifikat penghargaan: sub-judul di bawah "SERTIFIKAT", nomor bergeser turun
     subjudul:  { y: 812,  size: 72, spasi: 18 },
     nomorPh:   { y: 905,  size: 46 },
+    // bila ada institusi di bawah nama: blok nama–peran dirapatkan ke atas
+    inst: { diberikan: 985, diberikanPh: 978, nama: 1090, institusi: 1182, sebagai: 1262, peran: 1370,
+            size: 54, min: 36 },
     diberikan: { y: 990,  size: 50 },
     nama:      { y: 1112, size: 100, min: 52 },
     sebagai:   { y: 1228, size: 50 },
@@ -191,17 +194,23 @@ const Sertifikat = (() => {
       subjudul(ctx, 'PENGHARGAAN');
       teks(ctx, `Nomor : ${d.nomor || '…'}`, L.nomorPh.y, L.nomorPh.size);
     } else teks(ctx, `Nomor : ${d.nomor || '…'}`, L.nomor.y, L.nomor.size);
-    teks(ctx, d.label_diberikan || 'Diberikan Kepada :', L.diberikan.y, L.diberikan.size);
-    if (!tanpaNama) teks(ctx, d.nama || 'Nama Penerima', L.nama.y, L.nama.size, { bold: true, min: L.nama.min });
-    teks(ctx, d.label_sebagai || 'Atas Partisipasinya Sebagai', L.sebagai.y, L.sebagai.size);
-    teks(ctx, String(d.peran || '').toUpperCase(), L.peran.y, L.peran.size, { bold: true, warna: BIRU_PERAN, min: L.peran.min });
+    const inst = !tanpaNama && String(d.institusi || '').trim();
+    const I = L.inst;
+    const y = inst
+      ? { diberikan: d.jenis === 'penghargaan' ? I.diberikanPh : I.diberikan, nama: I.nama, sebagai: I.sebagai, peran: I.peran }
+      : { diberikan: L.diberikan.y, nama: L.nama.y, sebagai: L.sebagai.y, peran: L.peran.y };
+    teks(ctx, d.label_diberikan || 'Diberikan Kepada :', y.diberikan, L.diberikan.size);
+    if (!tanpaNama) teks(ctx, d.nama || 'Nama Penerima', y.nama, L.nama.size, { bold: true, min: L.nama.min });
+    if (inst) teks(ctx, inst, I.institusi, I.size, { min: I.min });
+    teks(ctx, d.label_sebagai || 'Atas Partisipasinya Sebagai', y.sebagai, L.sebagai.size);
+    teks(ctx, String(d.peran || '').toUpperCase(), y.peran, L.peran.size, { bold: true, warna: BIRU_PERAN, min: L.peran.min });
     paragraf(ctx, d.paragraf || '');
     teks(ctx, d.tempat_tanggal || '', L.tempat.y, L.tempat.size);
     gambarQr(ctx, d.kode, pratinjau);
   }
 
   /**
-   * d = { jenis ('kegiatan' | 'penghargaan'), nomor, nama, peran, paragraf, tempat_tanggal, kode,
+   * d = { jenis ('kegiatan' | 'penghargaan'), nomor, nama, institusi, peran, paragraf, tempat_tanggal, kode,
    *       label_diberikan, label_sebagai, ttd_jabatan_1, ttd_jabatan_2, ttd_nama }
    * opsi.latar = gambar latar bertanda tangan (halaman peserta)
    */
