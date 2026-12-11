@@ -76,45 +76,12 @@
     const t = tgl(keg.tgl_terbit || keg.tgl_selesai || keg.tgl_mulai);
     return [kota, t].filter(Boolean).join(', ');
   }
-  function npMentah(keg) {
+  function nomorPeran(keg) {
     if (!keg || !keg.nomor_peran) return {};
     if (typeof keg.nomor_peran === 'object') return keg.nomor_peran;
     try { return JSON.parse(keg.nomor_peran) || {}; } catch (e) { return {}; }
   }
-  // kunci berawalan "__" adalah pengaturan internal (mis. __per_orang), bukan peran
-  function nomorPeran(keg) {
-    const o = {};
-    Object.entries(npMentah(keg)).forEach(([p, v]) => { if (!p.startsWith('__')) o[p] = v; });
-    return o;
-  }
-  // v1.6.2: nomor berbeda untuk setiap orang (nomor peran = nomor awal)
-  const perOrang = keg => npMentah(keg).__per_orang === '1';
-  const nomorAwal = (keg, peran) => nomorPeran(keg)[peran] || '';
-
-  /** Nomor urut yang sudah terpakai pada tahun tertentu (semua kegiatan). */
-  function terpakaiTahun(tahun, idKeg, kecualiSertId) {
-    const pakai = new Set();
-    (S.sertifikat || []).forEach(s => {
-      if (s.id === kecualiSertId || tahunNomor(s.nomor) !== tahun) return;
-      const n = parseInt(s.nomor_urut || String(s.nomor).split('/')[0], 10);
-      if (n) pakai.add(n);
-    });
-    S.kegiatan.forEach(k => {
-      if (k.id === idKeg || tanggalNomor(k).slice(0, 4) !== tahun) return;
-      Object.values(nomorPeran(k)).forEach(v => { const n = parseInt(v, 10); if (n) pakai.add(n); });
-    });
-    return pakai;
-  }
-  /** Nomor urut berikutnya yang kosong, mulai dari nomor awal peran. tambahan = nomor yang sudah dijatah di layar. */
-  function nomorBerikut(keg, peran, { kecualiSertId = null, tambahan = null } = {}) {
-    const awal = parseInt(nomorAwal(keg, peran), 10);
-    if (!awal) return '';
-    const pakai = terpakaiTahun(tanggalNomor(keg).slice(0, 4), keg.id, kecualiSertId);
-    let n = awal;
-    while (pakai.has(n) || (tambahan && tambahan.has(n))) n++;
-    return pad3(n);
-  }
-  const nomorUntuk = (keg, peran) => perOrang(keg) ? nomorBerikut(keg, peran, { kecualiSertId: S.editId }) : nomorAwal(keg, peran);
+  const nomorUntuk = (keg, peran) => nomorPeran(keg)[peran] || '';
   const linkPeserta = keg => BASIS + 'cek.html?k=' + encodeURIComponent(keg.id);
   const kanonPeran = p => {
     const t = String(p || '').trim().replace(/\s+/g, ' ');
@@ -299,8 +266,7 @@
     const lain = daftarPeran(keg).filter(p => !punya.includes(p));
     // peran dari kegiatan sebelumnya tidak dibawa lintas jenis (kegiatan ↔ penghargaan)
     if (dengan && !penghargaan(keg) && !PERAN_PENGHARGAAN.includes(dengan) && !punya.includes(dengan) && !lain.includes(dengan)) lain.unshift(dengan);
-    const ket = p => perOrang(keg) ? `mulai ${pad3(np[p])}` : pad3(np[p]);
-    return (punya.length ? `<optgroup label="Sudah punya nomor">${punya.map(p => `<option value="${esc(p)}">${esc(p)} · ${esc(ket(p))}</option>`).join('')}</optgroup>` : '') +
+    return (punya.length ? `<optgroup label="Sudah punya nomor">${punya.map(p => `<option value="${esc(p)}">${esc(p)} · ${esc(pad3(np[p]))}</option>`).join('')}</optgroup>` : '') +
       `<optgroup label="${punya.length ? 'Peran lain' : 'Peran'}">${lain.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</optgroup>`;
   }
 
@@ -320,8 +286,7 @@
     const n = nomorUntuk(k, p);
     if (!S.nomorManual) F.nomor_urut.value = n ? pad3(n) : '';
     if (!k) { info.textContent = ''; info.className = 'hint'; return; }
-    if (n && perOrang(k)) { info.textContent = S.sertifikat ? `Nomor per orang: nomor berikutnya yang belum terpakai (mulai ${pad3(nomorAwal(k, p))}).` : 'Memuat riwayat untuk menentukan nomor berikutnya…'; info.className = 'hint'; }
-    else if (n) { info.textContent = `Nomor otomatis dari pengaturan kegiatan untuk peran ${p}.`; info.className = 'hint'; }
+    if (n) { info.textContent = `Nomor otomatis dari pengaturan kegiatan untuk peran ${p}.`; info.className = 'hint'; }
     else { info.innerHTML = `Peran <b>${esc(p || '-')}</b> belum punya nomor di kegiatan ini. Ketik manual, atau atur di <button type="button" class="link" data-goto="kegiatan">tab Kegiatan</button>.`; info.className = 'hint warn-txt'; }
   }
 
@@ -391,10 +356,8 @@
         if (np[p] && nomorLengkap(np[p], k) === nomor && (k.id !== idKeg || p !== peran)) return `peran ${p} pada kegiatan ${k.nama}`;
       }
     }
-    const kg = S.kegiatan.find(k => k.id === idKeg);
-    const b = (S.sertifikat || []).find(s => s.nomor === nomor && s.id !== S.editId && (s.id_kegiatan !== idKeg || s.peran !== peran || perOrang(kg)));
-    if (!b) return null;
-    return b.id_kegiatan === idKeg && perOrang(kg) ? `${b.nama_penerima} (kegiatan ini)` : `peran ${b.peran} pada kegiatan ${b.nama_kegiatan}`;
+    const b = (S.sertifikat || []).find(s => s.nomor === nomor && s.id !== S.editId && (s.id_kegiatan !== idKeg || s.peran !== peran));
+    return b ? `peran ${b.peran} pada kegiatan ${b.nama_kegiatan}` : null;
   }
   function cekNomorGanda(nomor) {
     const k = kegDipilih();
@@ -431,7 +394,6 @@
   function berikutnya() {
     S.editId = null; S.kode = null; S.terakhir = null;
     F.nama.value = ''; F.institusi.value = '';
-    if (perOrang(kegDipilih())) { S.nomorManual = false; isiNomorOtomatis(); }
     sembunyikanStatus(); if (!S.teksManual) isiTeksBawaan(); gambarPratinjau();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     F.nama.focus();
@@ -525,10 +487,6 @@
   }
 
   $$('[data-out]').forEach(b => (b.onclick = async () => {
-    if (perOrang(kegDipilih()) && !S.editId && !S.nomorManual) {
-      if (!S.sertifikat) await muatRiwayat();
-      isiNomorOtomatis();
-    }
     const d = dataSertifikat();
     const salah = validasi(d);
     if (salah) return toast(salah, true);
@@ -662,21 +620,16 @@
     const lihat = {};
     const arsip = {};
     (S.sertifikat || []).forEach(s => { arsip[s.id_kegiatan + '|' + s.peran + '|' + normalNama(s.nama_penerima)] = 1; });
-    const tiapOrang = perOrang(k), jatah = new Set();
     S.bulk.rows.forEach(r => {
       r.peran = r.peranFile || bawaan;
+      r.urut = pad3(nomorUntuk(k, r.peran));
+      r.nomor = nomorLengkap(r.urut, k);
       const kunci = (k ? k.id : '') + '|' + r.peran + '|' + normalNama(r.nama);
       r.err = ''; r.info = '';
-      if (!nomorAwal(k, r.peran)) r.err = `Peran ${r.peran} belum punya nomor di kegiatan`;
+      if (!r.urut) r.err = `Peran ${r.peran} belum punya nomor di kegiatan`;
       else if (lihat[kunci]) r.err = 'Nama ganda di file';
       else if (arsip[kunci]) r.info = 'Sudah ada di arsip, dilewati';
       lihat[kunci] = 1;
-      // per orang: hanya baris yang akan disimpan yang mendapat nomor baru
-      if (tiapOrang) {
-        r.urut = !r.err && !r.info ? nomorBerikut(k, r.peran, { tambahan: jatah }) : '';
-        if (r.urut) jatah.add(parseInt(r.urut, 10));
-      } else r.urut = pad3(nomorAwal(k, r.peran));
-      r.nomor = nomorLengkap(r.urut, k);
     });
     renderBulk();
   }
@@ -827,7 +780,6 @@
       const r = await api('listSertifikat');
       if (!r.ok) throw new Error(r.pesan);
       S.sertifikat = (r.data || []).reverse();
-      if (!S.editId && !S.nomorManual) isiNomorOtomatis();
       renderRiwayat(); renderDaftarKegiatan(); gambarPratinjau();
       if (S.bulk) periksaBulk();
     } catch (err) { $('#riwayat-info').textContent = err.message; }
@@ -966,16 +918,7 @@
       if (!S.np.some(r => r.urut)) S.np = (ph ? PERAN_PENGHARGAAN : PERAN_AWAL).map(p => ({ peran: p, urut: '' }));
     }
   }
-  $('#keg-jenis').onchange = e => {
-    terapkanJenis(e.target.value, { gantiIsi: true });
-    if (!FK.id.value) setPerOrang(e.target.value === 'penghargaan');
-    renderNp(); contohParagraf();
-  };
-  function setPerOrang(on) {
-    $('#np-per-orang').checked = !!on;
-    $('#np-per-orang-info').hidden = !on;
-  }
-  $('#np-per-orang').onchange = e => setPerOrang(e.target.checked);
+  $('#keg-jenis').onchange = e => { terapkanJenis(e.target.value, { gantiIsi: true }); renderNp(); contohParagraf(); };
 
   function renderNp() {
     const k = kegForm();
@@ -1064,7 +1007,7 @@
     FK.kota.value = S.pengaturan.kota_default || '';
     FK.paragraf.value = S.pengaturan.paragraf_default || '';
     S.np = PERAN_AWAL.map(p => ({ peran: p, urut: '' }));
-    terapkanJenis('kegiatan'); setPerOrang(false);
+    terapkanJenis('kegiatan');
     $('#keg-judul').textContent = 'Tambah kegiatan';
     renderNp(); contohParagraf();
   }
@@ -1082,7 +1025,6 @@
     o.buka_publik = FK.buka_publik.checked ? '1' : '';
     const np = {};
     S.np.forEach(r => { if (r.urut) np[r.peran] = pad3(r.urut); });
-    if ($('#np-per-orang').checked) np.__per_orang = '1';
     o.nomor_peran = JSON.stringify(np);
     return o;
   }
@@ -1103,7 +1045,7 @@
     if (d.tgl_selesai < d.tgl_mulai) return toast('Tanggal selesai tidak boleh sebelum tanggal mulai.', true);
     if (!cekNp()) return toast('Ada nomor yang dipakai lebih dari satu peran. Perbaiki dulu.', true);
     if ($('#np-info .warn-txt') && !confirm('Ada nomor yang sudah dipakai kegiatan lain. Tetap simpan?')) return;
-    if (!Object.keys(nomorPeran(d)).length && !confirm('Belum ada nomor sertifikat untuk peran apa pun. Tetap simpan?')) return;
+    if (d.nomor_peran === '{}' && !confirm('Belum ada nomor sertifikat untuk peran apa pun. Tetap simpan?')) return;
     const lamaK = S.kegiatan.find(k => k.id === d.id);
     if (lamaK) d.latar_id = lamaK.latar_id;
     loading(true, 'Menyimpan kegiatan…');
@@ -1133,8 +1075,7 @@
     if (!keg || !S.sertifikat) return [];
     const np = nomorPeran(keg);
     return S.sertifikat.filter(s => s.id_kegiatan === keg.id).map(s => {
-      // per orang: tiap sertifikat mempertahankan nomor urutnya sendiri (hanya bulan/tahun yang disesuaikan)
-      const urut = pad3((perOrang(keg) ? '' : np[s.peran]) || s.nomor_urut || String(s.nomor || '').split('/')[0]);
+      const urut = pad3(np[s.peran] || s.nomor_urut || String(s.nomor || '').split('/')[0]);
       const nomor = nomorLengkap(urut, keg);
       return nomor && nomor !== s.nomor ? { id: s.id, nomor, nomor_urut: urut, lama: s.nomor } : null;
     }).filter(Boolean);
@@ -1165,7 +1106,7 @@
     const urut = kegiatanUrut();
     $('#list-kegiatan').innerHTML = urut.length ? urut.map(k => {
       const np = nomorPeran(k);
-      const daftarNo = Object.keys(np).filter(p => np[p]).map(p => `${esc(p)} ${perOrang(k) ? 'mulai ' : ''}${esc(pad3(np[p]))}`).join(' · ') + (perOrang(k) ? ' (per orang)' : '');
+      const daftarNo = Object.keys(np).filter(p => np[p]).map(p => `${esc(p)} ${esc(pad3(np[p]))}`).join(' · ');
       const buka = k.buka_publik === '1';
       return `
       <div class="item" data-id="${esc(k.id)}">
@@ -1197,7 +1138,7 @@
     if (b.dataset.k === 'edit') {
       ['id', 'nama', 'tgl_mulai', 'tgl_selesai', 'moda', 'jpl', 'kota', 'tgl_terbit', 'paragraf'].forEach(n => (FK[n].value = k[n] || ''));
       FK.buka_publik.checked = k.buka_publik === '1';
-      terapkanJenis(penghargaan(k) ? 'penghargaan' : 'kegiatan'); setPerOrang(perOrang(k));
+      terapkanJenis(penghargaan(k) ? 'penghargaan' : 'kegiatan');
       if (!FK.paragraf.value) FK.paragraf.value = penghargaan(k) ? PARAGRAF_PENGHARGAAN : (S.pengaturan.paragraf_default || '');
       const np = nomorPeran(k);
       S.np = Object.keys(np).length ? Object.keys(np).map(p => ({ peran: p, urut: np[p] })) : (penghargaan(k) ? PERAN_PENGHARGAAN : PERAN_AWAL).map(p => ({ peran: p, urut: '' }));

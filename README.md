@@ -6,6 +6,4 @@ Data tersimpan di Google Sheet melalui Google Apps Script; tanda tangan dan stem
 - Hasil: JPG dan PDF A4 landscape 300 dpi
 - Nomor otomatis: `{urut}/AIPVOGI/Sek/{bulan Romawi}/{tahun}` dari tanggal terbit (tanggal sertifikat ditandatangani)
 - Sertifikat penghargaan: pilih jenis "Penghargaan" di tab Kegiatan; cukup tanggal terbit, tanpa tanggal kegiatan (ditandai `moda = Penghargaan`, tidak perlu mengubah Apps Script)
-- Nomor per peran (satu nomor untuk semua orang) atau **nomor berbeda untuk setiap orang** (nomor peran = nomor awal; disimpan sebagai `__per_orang` di kolom `nomor_peran`)
-- Institusi penerima (opsional) tampil di bawah nama
 - Tiga admin (adminpusat, admin1, admin2), riwayat bersama, mode demo untuk mencoba
