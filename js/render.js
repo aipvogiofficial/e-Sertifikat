@@ -35,9 +35,9 @@ const Sertifikat = (() => {
     stempel:   { cx: 1525, cy: 2052, h: 372 },
     ttd:       { cx: 1700, cy: 2048, h: 330 },
     namaTtd:   { y: 2205, size: 50 },
-    // dua penandatangan: baris instansi di tengah, lalu dua kolom (kiri: Ketua Umum + stempel, kanan: penandatangan kedua)
-    dua: { instansi: 1840, jabatan: 1905, size: 48, kiri: 1220, kanan: 2260, maxW: 840,
-           ttdCy: 2052, ttdH: 300, stempelDx: -170, stempelH: 340, nama: 2205 }
+    // dua penandatangan: dua kolom, masing-masing blok jabatan sendiri (kiri: Ketua Umum + stempel, kanan: penandatangan kedua)
+    dua: { jabatanTop: 1838, size: 44, lh: 54, kiri: 1220, kanan: 2260, maxW: 840,
+           ttdCy: 2075, ttdH: 270, stempelDx: -170, stempelH: 320, nama: 2215, namaSize: 46 }
   };
 
   const gambar = {};
@@ -133,7 +133,7 @@ const Sertifikat = (() => {
   const urlVerif = kode => basisVerif + 'cek.html?v=' + encodeURIComponent(kode);
 
   // posisi QR verifikasi (kanan bawah, di dalam area aman, bebas ornamen)
-  const QR = { x: 2772, y: 1930, s: 280, capY: 2252 };
+  const QR = { x: 2935, y: 1965, s: 235, capY: 2232 };
 
   function gambarQr(ctx, kode, placeholder) {
     ctx.save();
@@ -189,19 +189,29 @@ const Sertifikat = (() => {
     ctx.fillRect(x - nt.width / 2, y + nt.size * 0.55, nt.width, Math.max(3, nt.size * 0.07));
   }
 
+  /** Blok jabatan rata tengah pada kolom x, mulai dari y atas; teks panjang dipecah otomatis (Enter = baris baru). */
+  function blokJabatan(ctx, isi, x) {
+    const D = L.dua;
+    ctx.save();
+    ctx.font = `700 ${D.size}px ${FONT}`;
+    ctx.fillStyle = HITAM; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const baris = bungkus(ctx, isi.filter(Boolean).join('\n'), D.maxW).slice(0, 4);
+    baris.forEach((b, i) => ctx.fillText(b, x, D.jabatanTop + i * D.lh, D.maxW));
+    ctx.restore();
+  }
+
   /** Blok dua penandatangan. Kiri = Ketua Umum (TTD + stempel), kanan = penandatangan kedua. */
   function tandaTanganDua(ctx, d) {
     const D = L.dua;
-    teks(ctx, d.ttd_jabatan_2 || '', D.instansi, L.jabatan2.size, { bold: true });
     // kiri: Ketua Umum
-    teks(ctx, d.ttd_jabatan_1 || '', D.jabatan, D.size, { bold: true, x: D.kiri, maxW: D.maxW });
+    blokJabatan(ctx, [d.ttd_jabatan_1, d.ttd_jabatan_2], D.kiri);
     gambarTengah(ctx, gambar.stempel, D.kiri + D.stempelDx, D.ttdCy, D.stempelH, { multiply: true, alpha: 0.9 });
     gambarTengah(ctx, gambar.ttd, D.kiri, D.ttdCy, D.ttdH, { multiply: true });
-    namaBergaris(ctx, d.ttd_nama || '', D.kiri, D.nama, L.namaTtd.size, D.maxW);
+    namaBergaris(ctx, d.ttd_nama || '', D.kiri, D.nama, D.namaSize, D.maxW);
     // kanan: penandatangan kedua
-    teks(ctx, d.ttd2_jabatan_1 || '', D.jabatan, D.size, { bold: true, x: D.kanan, maxW: D.maxW });
+    blokJabatan(ctx, [d.ttd2_jabatan_1], D.kanan);
     gambarTengah(ctx, gambar.ttd2, D.kanan, D.ttdCy, D.ttdH, { multiply: true });
-    namaBergaris(ctx, d.ttd2_nama || '', D.kanan, D.nama, L.namaTtd.size, D.maxW);
+    namaBergaris(ctx, d.ttd2_nama || '', D.kanan, D.nama, D.namaSize, D.maxW);
   }
 
   /** Bagian per orang: nomor, nama, peran, paragraf, tempat-tanggal, QR. */
