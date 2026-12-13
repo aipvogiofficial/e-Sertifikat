@@ -224,7 +224,7 @@
     if (!sesiHabis && S.token) api('logout').catch(() => {});
     S.token = null; S.user = null; S.sertifikat = null;
     ['eserti_token', 'eserti_user', 'eserti_cache'].forEach(LS.del);
-    Sertifikat.setAset('ttd', null); Sertifikat.setAset('stempel', null);
+    Sertifikat.setAset('ttd', null); Sertifikat.setAset('stempel', null); Sertifikat.setAset('ttd2', null);
     tampilLogin();
   }
   $('#b-petunjuk').onclick = () => { const p = $('#petunjuk-app'); p.hidden = !p.hidden; if (!p.hidden) window.scrollTo({ top: 0, behavior: 'smooth' }); };
@@ -232,13 +232,16 @@
   $('#b-logout').onclick = () => { if (confirm('Keluar dari aplikasi?')) keluar(); };
 
   /* ---------------- mulai ---------------- */
+  async function pasangAset(aset) {
+    aset = aset || {};
+    await Promise.all(['ttd', 'stempel', 'ttd2'].map(j => Sertifikat.setAset(j, aset[j] || null)));
+    ['ttd', 'stempel', 'ttd2'].forEach(j => { const im = $('#img-' + j); if (im) im.src = aset[j] || ''; });
+  }
   async function muatData() {
     const r = await api('bootstrap');
     if (!r.ok) throw new Error(r.pesan);
     S.kegiatan = r.kegiatan || []; S.pengaturan = r.pengaturan || {};
-    await Promise.all([Sertifikat.setAset('ttd', r.aset && r.aset.ttd), Sertifikat.setAset('stempel', r.aset && r.aset.stempel)]);
-    $('#img-ttd').src = (r.aset && r.aset.ttd) || '';
-    $('#img-stempel').src = (r.aset && r.aset.stempel) || '';
+    await pasangAset(r.aset);
     LS.set('eserti_cache', JSON.stringify({ kegiatan: S.kegiatan, pengaturan: S.pengaturan, aset: r.aset }));
   }
 
@@ -255,14 +258,14 @@
         const c = JSON.parse(LS.get('eserti_cache') || 'null');
         if (!c) throw err;
         S.kegiatan = c.kegiatan; S.pengaturan = c.pengaturan;
-        await Promise.all([Sertifikat.setAset('ttd', c.aset && c.aset.ttd), Sertifikat.setAset('stempel', c.aset && c.aset.stempel)]);
+        await pasangAset(c.aset);
         toast('Offline: memakai data tersimpan. Menyimpan sertifikat butuh internet.', true);
       }
       isiSemua();
       bukaTab(S.kegiatan.length ? 'buat' : 'kegiatan');
       if (!LS.get('eserti_petunjuk_v13')) { $('#petunjuk-app').hidden = false; LS.set('eserti_petunjuk_v13', '1'); }
       muatRiwayat();
-      if (!S.pengaturan.latar_file_id && Sertifikat.ada('ttd') && Sertifikat.ada('stempel')) perbaruiLatar(true);
+      if ((!S.pengaturan.latar_file_id || (Sertifikat.ada('ttd2') && !S.pengaturan.latar2_file_id)) && Sertifikat.ada('ttd') && Sertifikat.ada('stempel')) perbaruiLatar(true);
     } catch (err) { toast(err.message, true); }
     finally { loading(false); }
   }
@@ -346,7 +349,15 @@
     S.teksManual = false;
   }
 
-  function cekAset() { $('#aset-warn').hidden = Sertifikat.ada('ttd') && Sertifikat.ada('stempel'); }
+  const duaTtd = keg => !!keg && keg.penandatangan === '2';
+  const asetLengkap = keg => Sertifikat.ada('ttd') && Sertifikat.ada('stempel') && (!duaTtd(keg) || Sertifikat.ada('ttd2'));
+  function cekAset() {
+    const k = kegDipilih();
+    $('#aset-warn').hidden = asetLengkap(k);
+    $('#aset-warn').textContent = duaTtd(k) && Sertifikat.ada('ttd') && Sertifikat.ada('stempel')
+      ? 'Kegiatan ini memakai 2 penandatangan, tetapi TTD penandatangan kedua belum diunggah. Lengkapi di tab Pengaturan.'
+      : 'TTD atau stempel belum diunggah. Lengkapi di tab Pengaturan.';
+  }
 
   const polaKeg = keg => keg.paragraf || (penghargaan(keg) ? PARAGRAF_PENGHARGAAN : S.pengaturan.paragraf_default) || '';
   const pakaiProdi = keg => !!keg && POLA_PRODI.test(polaKeg(keg));
@@ -359,7 +370,8 @@
       paragraf: isiParagraf(polaKeg(keg), keg, pakaiProdi(keg) ? (prodi || '[prodi]') : undefined),
       tempat_tanggal: tempatTanggal(keg),
       label_diberikan: p.label_diberikan, label_sebagai: ph ? LABEL_PENGHARGAAN : p.label_sebagai,
-      ttd_jabatan_1: p.ttd_jabatan_1, ttd_jabatan_2: p.ttd_jabatan_2, ttd_nama: p.ttd_nama
+      ttd_jabatan_1: p.ttd_jabatan_1, ttd_jabatan_2: p.ttd_jabatan_2, ttd_nama: p.ttd_nama,
+      ...(duaTtd(keg) ? { penandatangan: '2', ttd2_jabatan_1: p.ttd2_jabatan_1 || '', ttd2_nama: p.ttd2_nama || '' } : {})
     };
   }
 
@@ -425,6 +437,7 @@
     gambarPratinjau();
   });
   F.id_kegiatan.addEventListener('change', () => {
+    cekAset();
     S.nomorManual = false; isiPilihanPeran(); isiTeksBawaan(); isiNomorOtomatis(); gambarPratinjau();
     $('#bk-kegiatan').value = F.id_kegiatan.value;
   });
@@ -549,8 +562,8 @@
     const d = dataSertifikat();
     const salah = validasi(d);
     if (salah) return toast(salah, true);
-    if (!Sertifikat.ada('ttd') || !Sertifikat.ada('stempel')) {
-      if (!confirm('TTD atau stempel belum diunggah, sertifikat akan tanpa tanda tangan. Lanjutkan?')) return;
+    if (!asetLengkap(kegDipilih())) {
+      if (!confirm('TTD/stempel belum lengkap (termasuk TTD penandatangan kedua bila kegiatan memakai 2 penandatangan), sertifikat akan tanpa tanda tangan. Lanjutkan?')) return;
     }
     $$('[data-out]').forEach(x => (x.disabled = true));
     loading(true, 'Menyimpan dan membuat file…');
@@ -751,7 +764,7 @@
     if (!k) return toast('Pilih kegiatan terlebih dahulu.', true);
     const siap = S.bulk.rows.filter(r => !r.err && !r.info);
     if (!siap.length) return;
-    if (!Sertifikat.ada('ttd') || !Sertifikat.ada('stempel')) return toast('Unggah TTD dan stempel dulu di tab Pengaturan.', true);
+    if (!asetLengkap(k)) return toast(duaTtd(k) ? 'Kegiatan ini memakai 2 penandatangan: unggah TTD, stempel, dan TTD penandatangan kedua di tab Pengaturan.' : 'Unggah TTD dan stempel dulu di tab Pengaturan.', true);
     if (!confirm(`Simpan ${siap.length} sertifikat untuk kegiatan "${k.nama}"?`)) return;
     const items = siap.map(r => ({
       nomor: r.nomor, nomor_urut: r.urut, id_kegiatan: k.id, nama_kegiatan: k.nama,
@@ -1011,6 +1024,8 @@
     $('#np-per-orang-info').hidden = !on;
   }
   $('#np-per-orang').onchange = e => setPerOrang(e.target.checked);
+  const infoTtdKeg = () => { $('#keg-ttd-info').hidden = $('#keg-ttd').value !== '2'; };
+  $('#keg-ttd').onchange = infoTtdKeg;
 
   function renderNp() {
     const k = kegForm();
@@ -1099,7 +1114,7 @@
     FK.kota.value = S.pengaturan.kota_default || '';
     FK.paragraf.value = S.pengaturan.paragraf_default || '';
     S.np = PERAN_AWAL.map(p => ({ peran: p, urut: '' }));
-    terapkanJenis('kegiatan'); setPerOrang(false);
+    terapkanJenis('kegiatan'); setPerOrang(false); $('#keg-ttd').value = ''; infoTtdKeg();
     $('#keg-judul').textContent = 'Tambah kegiatan';
     renderNp(); contohParagraf();
   }
@@ -1115,6 +1130,7 @@
     o.tgl_selesai = o.tgl_selesai || o.tgl_mulai;
     o.tgl_terbit = o.tgl_terbit || o.tgl_selesai;
     o.buka_publik = FK.buka_publik.checked ? '1' : '';
+    o.penandatangan = $('#keg-ttd').value === '2' ? '2' : '';
     const np = {};
     S.np.forEach(r => { if (r.urut) np[r.peran] = pad3(r.urut); });
     if ($('#np-per-orang').checked) np.__per_orang = '1';
@@ -1200,7 +1216,7 @@
     const urut = kegiatanUrut();
     $('#list-kegiatan').innerHTML = urut.length ? urut.map(k => {
       const np = nomorPeran(k);
-      const daftarNo = Object.keys(np).filter(p => np[p]).map(p => `${esc(p)} ${perOrang(k) ? 'mulai ' : ''}${esc(pad3(np[p]))}`).join(' · ') + (perOrang(k) ? ' (per orang)' : '');
+      const daftarNo = Object.keys(np).filter(p => np[p]).map(p => `${esc(p)} ${perOrang(k) ? 'mulai ' : ''}${esc(pad3(np[p]))}`).join(' · ') + (perOrang(k) ? ' (per orang)' : '') + (duaTtd(k) ? ' · ✍️ 2 penandatangan' : '');
       const buka = k.buka_publik === '1';
       return `
       <div class="item" data-id="${esc(k.id)}">
@@ -1233,6 +1249,7 @@
       ['id', 'nama', 'tgl_mulai', 'tgl_selesai', 'moda', 'jpl', 'kota', 'tgl_terbit', 'paragraf'].forEach(n => (FK[n].value = k[n] || ''));
       FK.buka_publik.checked = k.buka_publik === '1';
       terapkanJenis(penghargaan(k) ? 'penghargaan' : 'kegiatan'); setPerOrang(perOrang(k));
+      $('#keg-ttd').value = duaTtd(k) ? '2' : ''; infoTtdKeg();
       if (!FK.paragraf.value) FK.paragraf.value = penghargaan(k) ? PARAGRAF_PENGHARGAAN : (S.pengaturan.paragraf_default || '');
       const np = nomorPeran(k);
       S.np = Object.keys(np).length ? Object.keys(np).map(p => ({ peran: p, urut: np[p] })) : (penghargaan(k) ? PERAN_PENGHARGAAN : PERAN_AWAL).map(p => ({ peran: p, urut: '' }));
@@ -1259,7 +1276,7 @@
   FP.onsubmit = async e => {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(FP).entries());
-    const ttdBerubah = ['ttd_jabatan_1', 'ttd_jabatan_2', 'ttd_nama'].some(k => (S.pengaturan[k] || '') !== data[k]);
+    const ttdBerubah = ['ttd_jabatan_1', 'ttd_jabatan_2', 'ttd_nama', 'ttd2_jabatan_1', 'ttd2_nama'].some(k => (S.pengaturan[k] || '') !== (data[k] || ''));
     loading(true, 'Menyimpan pengaturan…');
     try {
       const r = await api('savePengaturan', { data });
@@ -1271,16 +1288,24 @@
   };
 
   function infoLatar() {
-    $('#latar-info').textContent = S.pengaturan.latar_file_id ? 'Status: latar sudah tersedia.' : 'Status: latar belum dibuat. Unggah TTD dan stempel terlebih dahulu.';
+    const satu = S.pengaturan.latar_file_id ? 'latar 1 penandatangan tersedia' : 'latar 1 penandatangan belum dibuat (unggah TTD dan stempel)';
+    const dua = S.pengaturan.latar2_file_id ? 'latar 2 penandatangan tersedia' : 'latar 2 penandatangan belum dibuat (unggah TTD penandatangan kedua)';
+    $('#latar-info').textContent = `Status: ${satu}; ${dua}.`;
   }
+  // latar 1 penandatangan & (bila TTD kedua ada) latar 2 penandatangan
   async function perbaruiLatar(diam = false) {
     if (!Sertifikat.ada('ttd') || !Sertifikat.ada('stempel')) { if (!diam) toast('Unggah TTD dan stempel terlebih dahulu.', true); return; }
     try {
-      const dataUrl = Sertifikat.buatLatar(S.pengaturan);
-      const r = await api('uploadLatar', { dataUrl });
+      const r = await api('uploadLatar', { dataUrl: Sertifikat.buatLatar(S.pengaturan) });
       if (!r.ok) throw new Error(r.pesan);
       S.pengaturan.latar_file_id = r.id;
-      S.kegiatan.forEach(k => { if (!k.latar_id) k.latar_id = r.id; });
+      S.kegiatan.forEach(k => { if (!k.latar_id && !duaTtd(k)) k.latar_id = r.id; });
+      if (Sertifikat.ada('ttd2')) {
+        const r2 = await api('uploadLatar', { jenis: '2', dataUrl: Sertifikat.buatLatar({ ...S.pengaturan, penandatangan: '2' }) });
+        if (!r2.ok) throw new Error(r2.pesan);
+        S.pengaturan.latar2_file_id = r2.id;
+        S.kegiatan.forEach(k => { if (duaTtd(k)) k.latar_id = r2.id; });
+      }
       infoLatar();
       if (!diam) toast('Latar halaman peserta diperbarui');
     } catch (err) { toast('Gagal memperbarui latar: ' + err.message, true); }
@@ -1318,7 +1343,7 @@
       $('#img-' + jenis).src = dataUrl;
       const c = JSON.parse(LS.get('eserti_cache') || 'null');
       if (c) { c.aset = c.aset || {}; c.aset[jenis] = dataUrl; LS.set('eserti_cache', JSON.stringify(c)); }
-      cekAset(); gambarPratinjau(); toast((jenis === 'ttd' ? 'TTD' : 'Stempel') + ' diperbarui');
+      cekAset(); gambarPratinjau(); toast(({ ttd: 'TTD', stempel: 'Stempel', ttd2: 'TTD penandatangan kedua' })[jenis] + ' diperbarui');
       await perbaruiLatar(true);
     } catch (err) { toast(err.message, true); } finally { loading(false); inp.value = ''; }
   }));

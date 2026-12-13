@@ -81,7 +81,11 @@ const DemoApi = (() => {
         const k = { ...p.data, id: p.data.id || uid('K'), tgl_selesai: p.data.tgl_selesai || p.data.tgl_mulai, diubah_pada: now() };
         k.tgl_terbit = k.tgl_terbit || k.tgl_selesai;
         k.buka_publik = k.buka_publik === '1' ? '1' : '';
-        k.latar_id = (lama && lama.latar_id) || d.pengaturan.latar_file_id || '';
+        k.penandatangan = k.penandatangan === '2' ? '2' : '';
+        const lamaDua = lama && lama.penandatangan === '2';
+        k.latar_id = k.penandatangan === '2'
+          ? ((lamaDua && lama.latar_id) || d.pengaturan.latar2_file_id || '')
+          : ((lama && !lamaDua && lama.latar_id) || d.pengaturan.latar_file_id || '');
         if (lama) Object.assign(lama, k); else d.kegiatan.push({ ...k, dibuat_oleh: 'demo', dibuat_pada: now() });
         simpan(d); return { ok: true, data: k };
       }
@@ -127,10 +131,12 @@ const DemoApi = (() => {
       case 'savePengaturan': d.pengaturan = { ...d.pengaturan, ...p.data }; simpan(d); return { ok: true, pengaturan: d.pengaturan };
       case 'uploadAset': d.aset[p.jenis] = p.dataUrl; simpan(d); return { ok: true, dataUrl: p.dataUrl };
       case 'uploadLatar': {
-        const id = uid('L');
-        d.latar = { [id]: p.dataUrl }; // simpan satu saja agar localStorage tidak penuh
-        d.pengaturan.latar_file_id = id;
-        d.kegiatan.forEach(k => (k.latar_id = id));
+        const id = uid('L'), dua = p.jenis === '2';
+        const kunci = dua ? 'latar2_file_id' : 'latar_file_id';
+        const lainId = d.pengaturan[dua ? 'latar_file_id' : 'latar2_file_id'];
+        d.latar = { [id]: p.dataUrl, ...(lainId && d.latar[lainId] ? { [lainId]: d.latar[lainId] } : {}) }; // hemat localStorage
+        d.pengaturan[kunci] = id;
+        d.kegiatan.forEach(k => { if ((k.penandatangan === '2') === dua) k.latar_id = id; });
         simpan(d); return { ok: true, id };
       }
       case 'gantiPassword': return { ok: false, pesan: 'Tidak tersedia di mode demo.' };

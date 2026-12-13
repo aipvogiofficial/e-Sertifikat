@@ -34,7 +34,10 @@ const Sertifikat = (() => {
     jabatan2:  { y: 1918, size: 50 },
     stempel:   { cx: 1525, cy: 2052, h: 372 },
     ttd:       { cx: 1700, cy: 2048, h: 330 },
-    namaTtd:   { y: 2205, size: 50 }
+    namaTtd:   { y: 2205, size: 50 },
+    // dua penandatangan: baris instansi di tengah, lalu dua kolom (kiri: Ketua Umum + stempel, kanan: penandatangan kedua)
+    dua: { instansi: 1840, jabatan: 1905, size: 48, kiri: 1220, kanan: 2260, maxW: 840,
+           ttdCy: 2052, ttdH: 300, stempelDx: -170, stempelH: 340, nama: 2205 }
   };
 
   const gambar = {};
@@ -64,7 +67,7 @@ const Sertifikat = (() => {
     gambar[jenis] = dataUrl ? await muat(dataUrl).catch(() => null) : null;
   }
 
-  function teks(ctx, isi, y, size, { bold = false, warna = HITAM, maxW = LEBAR_AMAN, min = 30 } = {}) {
+  function teks(ctx, isi, y, size, { bold = false, warna = HITAM, maxW = LEBAR_AMAN, min = 30, x = CX } = {}) {
     let s = size;
     ctx.fillStyle = warna;
     ctx.textAlign = 'center';
@@ -74,7 +77,9 @@ const Sertifikat = (() => {
       if (ctx.measureText(isi).width <= maxW) break;
       s -= 2;
     } while (s > min);
-    ctx.fillText(isi, CX, y);
+    // bila pada ukuran minimum masih terlalu lebar, teks dirapatkan agar tetap di dalam batas
+    if (ctx.measureText(isi).width > maxW) ctx.fillText(isi, x, y, maxW);
+    else ctx.fillText(isi, x, y);
     return { size: s, width: Math.min(ctx.measureText(isi).width, maxW) };
   }
 
@@ -165,6 +170,7 @@ const Sertifikat = (() => {
     ctx.drawImage(gambar.logo, CX - lg.d / 2, lg.cy - lg.d / 2, lg.d, lg.d);
     const jw = L.judul.w, jh = gambar.judul.height * (jw / gambar.judul.width);
     ctx.drawImage(gambar.judul, CX - jw / 2, L.judul.cy - jh / 2, jw, jh);
+    if (d.penandatangan === '2') return tandaTanganDua(ctx, d);
     teks(ctx, d.ttd_jabatan_1 || '', L.jabatan1.y, L.jabatan1.size, { bold: true });
     teks(ctx, d.ttd_jabatan_2 || '', L.jabatan2.y, L.jabatan2.size, { bold: true });
     gambarTengah(ctx, gambar.stempel, L.stempel.cx, L.stempel.cy, L.stempel.h, { multiply: true, alpha: 0.9 });
@@ -174,6 +180,28 @@ const Sertifikat = (() => {
       ctx.fillStyle = HITAM;
       ctx.fillRect(CX - nt.width / 2, L.namaTtd.y + nt.size * 0.55, nt.width, Math.max(3, nt.size * 0.07));
     }
+  }
+
+  function namaBergaris(ctx, isi, x, y, size, maxW) {
+    if (!isi) return;
+    const nt = teks(ctx, isi, y, size, { bold: true, x, maxW, min: 36 });
+    ctx.fillStyle = HITAM;
+    ctx.fillRect(x - nt.width / 2, y + nt.size * 0.55, nt.width, Math.max(3, nt.size * 0.07));
+  }
+
+  /** Blok dua penandatangan. Kiri = Ketua Umum (TTD + stempel), kanan = penandatangan kedua. */
+  function tandaTanganDua(ctx, d) {
+    const D = L.dua;
+    teks(ctx, d.ttd_jabatan_2 || '', D.instansi, L.jabatan2.size, { bold: true });
+    // kiri: Ketua Umum
+    teks(ctx, d.ttd_jabatan_1 || '', D.jabatan, D.size, { bold: true, x: D.kiri, maxW: D.maxW });
+    gambarTengah(ctx, gambar.stempel, D.kiri + D.stempelDx, D.ttdCy, D.stempelH, { multiply: true, alpha: 0.9 });
+    gambarTengah(ctx, gambar.ttd, D.kiri, D.ttdCy, D.ttdH, { multiply: true });
+    namaBergaris(ctx, d.ttd_nama || '', D.kiri, D.nama, L.namaTtd.size, D.maxW);
+    // kanan: penandatangan kedua
+    teks(ctx, d.ttd2_jabatan_1 || '', D.jabatan, D.size, { bold: true, x: D.kanan, maxW: D.maxW });
+    gambarTengah(ctx, gambar.ttd2, D.kanan, D.ttdCy, D.ttdH, { multiply: true });
+    namaBergaris(ctx, d.ttd2_nama || '', D.kanan, D.nama, L.namaTtd.size, D.maxW);
   }
 
   /** Bagian per orang: nomor, nama, peran, paragraf, tempat-tanggal, QR. */
@@ -211,7 +239,8 @@ const Sertifikat = (() => {
 
   /**
    * d = { jenis ('kegiatan' | 'penghargaan'), nomor, nama, institusi, peran, paragraf, tempat_tanggal, kode,
-   *       label_diberikan, label_sebagai, ttd_jabatan_1, ttd_jabatan_2, ttd_nama }
+   *       label_diberikan, label_sebagai, ttd_jabatan_1, ttd_jabatan_2, ttd_nama,
+ *       penandatangan ('' | '2'), ttd2_jabatan_1, ttd2_nama }
    * opsi.latar = gambar latar bertanda tangan (halaman peserta)
    */
   function gambarKe(canvas, d, { areaAman = false, pratinjau = false, latar = null, tanpaNama = false } = {}) {

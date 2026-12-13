@@ -279,6 +279,13 @@
           </div>
           <p class="hint" id="np-info"></p>
 
+          <h3 class="sub">Penandatangan</h3>
+          <select name="penandatangan" id="keg-ttd">
+            <option value="">1 orang (Ketua Umum)</option>
+            <option value="2">2 orang (Ketua Umum + penandatangan kedua)</option>
+          </select>
+          <p class="hint" id="keg-ttd-info" hidden>Jabatan, nama, dan TTD penandatangan kedua diatur di tab Pengaturan. Atur ini <b>sebelum</b> membuat sertifikat.</p>
+
           <h3 class="sub">Halaman unduh peserta</h3>
           <label class="chk"><input type="checkbox" name="buka_publik" value="1"> Buka halaman unduh untuk kegiatan ini</label>
           <p class="hint">Jika dibuka, siapa pun yang memiliki link kegiatan bisa mencari namanya dan mengunduh sertifikat.</p>
@@ -310,6 +317,10 @@
           <label>Jabatan baris 1<input name="ttd_jabatan_1"></label>
           <label>Jabatan baris 2<input name="ttd_jabatan_2"></label>
           <label>Nama penandatangan<input name="ttd_nama"></label>
+          <h2>Penandatangan kedua</h2>
+          <p class="hint">Hanya dipakai pada kegiatan yang memilih <b>2 penandatangan</b>. Di sertifikat Ketua Umum (dengan stempel) tampil di kiri, penandatangan kedua di kanan.</p>
+          <label>Jabatan<input name="ttd2_jabatan_1" placeholder="contoh: Ketua Bidang Uji Kompetensi"></label>
+          <label>Nama penandatangan kedua<input name="ttd2_nama"></label>
           <h2>Teks dan nomor</h2>
           <label>Kode tengah nomor <span class="muted">(contoh: AIPVOGI/Sek)</span><input name="kode_nomor"></label>
           <label>Label penerima<input name="label_diberikan"></label>
@@ -331,6 +342,10 @@
               <div class="aset">
                 <div class="aset-img"><img id="img-stempel" alt="Stempel"></div>
                 <label class="btn sm">Ganti stempel<input type="file" accept="image/png,image/jpeg" data-aset="stempel" hidden></label>
+              </div>
+              <div class="aset">
+                <div class="aset-img"><img id="img-ttd2" alt="TTD penandatangan kedua"></div>
+                <label class="btn sm">TTD penandatangan kedua<input type="file" accept="image/png,image/jpeg" data-aset="ttd2" hidden></label>
               </div>
             </div>
           </div>

@@ -10,4 +10,5 @@ Data tersimpan di Google Sheet melalui Google Apps Script; tanda tangan dan stem
 - Upload Excel: kolom No, Nama, Institusi/Instansi, Prodi, Peran/Kategori (nomor dibagikan mengikuti kolom Urutan, atau No bila tidak ada Urutan); tersedia "Awalan peran" (mis. Penulis Soal + Terbanyak Ke-1)
 - Kode `{prodi}` di paragraf: satu kegiatan untuk beberapa prodi (prodi diisi per file Excel / kolom Prodi / per orang) → tetap satu link unduh
 - Institusi penerima (opsional) tampil di bawah nama
+- Penandatangan per kegiatan: 1 orang (Ketua Umum, bawaan) atau 2 orang (Ketua Umum + penandatangan kedua, mis. Ketua Bidang Uji Kompetensi); TTD kedua dan latar kedua disimpan di Drive (Code.gs v1.7)
 - Tiga admin (adminpusat, admin1, admin2), riwayat bersama, mode demo untuk mencoba
