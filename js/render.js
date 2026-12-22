@@ -29,6 +29,10 @@ const Sertifikat = (() => {
     sebagai:   { y: 1228, size: 50 },
     peran:     { y: 1352, size: 108, min: 60 },
     paragraf:  { top: 1448, maxH: 250, size: 56, min: 38, lh: 1.22 },
+    // piagam institusi: nama institusi biru, tanpa baris peran, predikat sebagai paragraf yang lebih lega
+    // posisi baris dibagi rata antara bawah nomor (atas) dan atas tempat-tanggal (bawah); bobot = proporsi tiap celah
+    piagam: { atas: 930, bawah: 1722, namaSize: 100, namaMin: 52, parSize: 60, parMin: 46, parMaxH: 330,
+              bobot: [0.8, 1, 1, 0.6, 1.4] },
     tempat:    { y: 1748, size: 50 },
     jabatan1:  { y: 1858, size: 50 },
     jabatan2:  { y: 1918, size: 50 },
@@ -98,20 +102,29 @@ const Sertifikat = (() => {
     return baris;
   }
 
-  function paragraf(ctx, isi) {
-    const p = L.paragraf;
+  function paragraf(ctx, isi, atur = {}, gambar = true) {
+    const p = { ...L.paragraf, ...atur };
     let s = p.size, baris;
+    // atasRata: mulai tepat dari atas kotak; tanpaYatim: hindari baris terakhir berisi satu kata
+    const yatim = b => p.tanpaYatim && b.length > 1 && b[b.length - 1].trim().split(/\s+/).length < 2;
+    let cadangan = null;
     for (;;) {
       ctx.font = `700 ${s}px ${FONT}`;
       baris = bungkus(ctx, isi, LEBAR_AMAN);
       const tinggi = baris.length * s * p.lh;
       const lebarOk = baris.every(b => ctx.measureText(b).width <= LEBAR_AMAN);
-      if ((tinggi <= p.maxH && lebarOk) || s <= p.min) break;
+      const muat = tinggi <= p.maxH && lebarOk;
+      if (muat && !cadangan) cadangan = { s, baris };
+      if ((muat && !yatim(baris)) || s <= p.min) break;
       s -= 2;
     }
+    // bila tidak ada ukuran tanpa baris yatim di atas batas minimum, pakai ukuran terbesar yang muat
+    if (yatim(baris) && cadangan) ({ s, baris } = cadangan);
+    ctx.font = `700 ${s}px ${FONT}`;
     const lh = s * p.lh;
     const total = baris.length * lh;
-    const mulai = p.top + (p.maxH - total) / 2 + lh / 2;
+    if (!gambar) return { total };
+    const mulai = p.atasRata ? p.top + lh / 2 : p.top + (p.maxH - total) / 2 + lh / 2;
     ctx.fillStyle = HITAM;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -232,6 +245,26 @@ const Sertifikat = (() => {
       subjudul(ctx, 'PENGHARGAAN');
       teks(ctx, `Nomor : ${d.nomor || '…'}`, L.nomorPh.y, L.nomorPh.size);
     } else teks(ctx, `Nomor : ${d.nomor || '…'}`, L.nomor.y, L.nomor.size);
+    if (d.piagam === '1') {
+      // piagam institusi (lihat L.piagam)
+      const P = L.piagam;
+      const atur = { size: P.parSize, min: P.parMin, maxH: P.parMaxH, atasRata: true, tanpaYatim: true };
+      const tPar = paragraf(ctx, d.paragraf || '', atur, false).total;
+      const tinggi = [L.diberikan.size, P.namaSize, L.sebagai.size, tPar];
+      const sisa = Math.max(0, (P.bawah - P.atas) - tinggi.reduce((a, b) => a + b, 0));
+      const g = P.bobot.map(w => sisa * w / P.bobot.reduce((a, b) => a + b, 0));
+      let y = P.atas + g[0];
+      const yDiberikan = y + tinggi[0] / 2; y += tinggi[0] + g[1];
+      const yNama = y + tinggi[1] / 2; y += tinggi[1] + g[2];
+      const ySebagai = y + tinggi[2] / 2; y += tinggi[2] + g[3];
+      teks(ctx, d.label_diberikan || 'Diberikan Kepada :', yDiberikan, L.diberikan.size);
+      if (!tanpaNama) teks(ctx, d.nama || 'Nama Institusi', yNama, P.namaSize, { bold: true, warna: BIRU_PERAN, min: P.namaMin });
+      teks(ctx, d.label_sebagai || 'Atas Prestasinya Sebagai', ySebagai, L.sebagai.size, { bold: true });
+      paragraf(ctx, d.paragraf || '', { ...atur, top: y });
+      teks(ctx, d.tempat_tanggal || '', L.tempat.y, L.tempat.size);
+      gambarQr(ctx, d.kode, pratinjau);
+      return;
+    }
     const inst = !tanpaNama && String(d.institusi || '').trim();
     const I = L.inst;
     const y = inst
@@ -250,7 +283,8 @@ const Sertifikat = (() => {
   /**
    * d = { jenis ('kegiatan' | 'penghargaan'), nomor, nama, institusi, peran, paragraf, tempat_tanggal, kode,
    *       label_diberikan, label_sebagai, ttd_jabatan_1, ttd_jabatan_2, ttd_nama,
- *       penandatangan ('' | '2'), ttd2_jabatan_1, ttd2_nama }
+ *       penandatangan ('' | '2'), ttd2_jabatan_1, ttd2_nama,
+ *       piagam ('' | '1'), predikat }
    * opsi.latar = gambar latar bertanda tangan (halaman peserta)
    */
   function gambarKe(canvas, d, { areaAman = false, pratinjau = false, latar = null, tanpaNama = false } = {}) {

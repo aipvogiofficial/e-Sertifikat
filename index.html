@@ -119,10 +119,13 @@
           <p class="hint" id="nomor-sumber"></p>
           <p class="err" id="nomor-warn"></p>
 
-          <label>Nama penerima (dengan gelar)
+          <label><span id="l-nama-sert">Nama penerima (dengan gelar)</span>
             <input name="nama" placeholder="contoh: Dr. Nama Lengkap, S.Gz., M.Kes." required>
           </label>
-          <label>Institusi <span class="muted">(opsional, tampil di bawah nama)</span>
+          <label id="l-predikat" hidden>Predikat / prestasi <span class="muted">(mengisi kode {predikat} di paragraf)</span>
+            <textarea name="predikat" rows="3" placeholder="contoh: Persentase Kelulusan Uji Kompetensi Tertinggi Tingkat Nasional (100%) …"></textarea>
+          </label>
+          <label id="l-inst">Institusi <span class="muted">(opsional, tampil di bawah nama)</span>
             <input name="institusi" placeholder="contoh: Poltekkes Kemenkes Makassar">
           </label>
           <label id="l-prodi" hidden>Prodi <span class="muted">(mengisi kode {prodi} di paragraf)</span>
@@ -251,6 +254,13 @@
             </select>
           </label>
           <p class="hint" id="jenis-info" hidden>Sertifikat penghargaan cukup memakai <b>tanggal terbit</b>. Tanggal itu juga menentukan bulan Romawi dan tahun pada nomor.</p>
+          <label id="l-bentuk" hidden>Penerima
+            <select id="keg-bentuk">
+              <option value="">Perorangan (nama orang, peran biru besar)</option>
+              <option value="piagam">Institusi / piagam (nama institusi biru, predikat sebagai paragraf)</option>
+            </select>
+          </label>
+          <p class="hint" id="bentuk-info" hidden>Isi pola paragraf dengan kode <code>{predikat}</code>, contoh: <code>{predikat} Tahun 2026</code>. Predikat diambil per institusi dari kolom <b>Predikat/Kategori</b> di Excel. Kolom <b>Prodi</b> (atau peran) tidak tercetak, tetapi membedakan institusi yang sama di prodi berbeda dan tampil di halaman unduh.</p>
           <label><span id="l-nama-keg">Nama kegiatan</span>
             <input name="nama" placeholder="contoh: Seminar Nasional Gizi" required>
           </label>
@@ -295,7 +305,7 @@
             <textarea name="paragraf" rows="4"></textarea>
           </label>
           <p class="hint" id="hint-kode-paragraf">Kode yang otomatis diganti: <code>{kegiatan}</code> <code>{moda}</code> <code>{tanggal}</code> <code>{jpl}</code> <code>{prodi}</code>. Tekan Enter untuk pindah baris secara manual.</p>
-          <p class="hint" id="hint-kode-ph" hidden>Kode yang otomatis diganti: <code>{kegiatan}</code> <code>{prodi}</code>. Pakai <code>{prodi}</code> bila satu kegiatan berisi penerima dari beberapa prodi (prodi diisi per orang / per file Excel).</p>
+          <p class="hint" id="hint-kode-ph" hidden>Kode yang otomatis diganti: <code>{kegiatan}</code> <code>{prodi}</code> <code>{predikat}</code>. Pakai <code>{prodi}</code> bila satu kegiatan berisi penerima dari beberapa prodi (prodi diisi per orang / per file Excel).</p>
           <div class="contoh"><span class="muted">Hasil:</span> <span id="o-paragraf"></span></div>
           <div class="aksi">
             <button class="btn primary" type="submit">Simpan kegiatan</button>
